@@ -253,7 +253,7 @@ function v52DrawTeam(){
  <div class="v52-kpi"><div><b>${f(T.total)}</b><small>Team-Stunden</small></div><div><b style="color:${oc(T.ot)}">${T.ot>0?'+':''}${f(T.ot)}</b><small>Überstunden gesamt</small></div><div><b>${T.sick}</b><small>Krankentage</small></div><div><b>${T.vac}</b><small>Urlaubstage</small></div></div>
  <div class="v52-rings">${v52Ring(T.soll?T.ist/T.soll*100:0,'Soll erfüllt',f(T.soll)+' h Soll','#ec4899','#8b5cf6')}${v52Ring(T.workDays?T.total/T.workDays/8.5*100:0,'Ø Tag',f(T.workDays?T.total/T.workDays:0)+' h','#3b82f6','#22d3ee')}${v52Ring(T.sollDays?T.sick/T.sollDays*100:0,'Krankquote',f(T.sick/months)+' Tage/Mon.','#f97316','#facc15')}${v52Ring(T.sollDays?T.vac/T.sollDays*100:0,'Urlaub',T.vac+' Tage','#84cc16','#22d3ee')}</div>
  <h4 class="v52-sub">Stunden pro Mitarbeiter</h4>${v52HBars(list.filter(p=>p.total).sort((a,b)=>b.total-a.total).slice(0,10).map(p=>({l:p.name,v:p.total})))||'<p class="muted">Noch keine Stunden in diesem Zeitraum.</p>'}
- ${v52ActHtml([...people.values()].flatMap(p=>v52DaysOf(p.sheets).filter(d=>d.iso>=from)),'Tätigkeiten im Team')}<h4 class="v52-sub">Alle Mitarbeiter</h4>
+ ${v52ActHtml([...people.values()].flatMap(p=>v52DaysOf(p.sheets).filter(d=>d.iso>=from)),'Tätigkeiten im Team',true)}<h4 class="v52-sub">Alle Mitarbeiter</h4>
  <div class="v52-tablewrap"><table class="v52-table"><thead><tr><th>Mitarbeiter</th><th>Meiste Tätigkeit</th><th>Stunden</th><th>Ø/Tag</th><th>Ø/Woche</th><th>Überst.</th><th>🤒 Krank</th><th>Ø Krank/Mon.</th><th>🌴 Urlaub</th><th>🎉 Feiert.</th><th>Urlaub verdient</th><th>Urlaub rest</th>${isAdmin?'<th></th>':''}</tr></thead><tbody>
  ${list.sort((a,b)=>a.name.localeCompare(b.name,'de')).map(p=>`<tr><td>${v52Esc(p.name)}</td><td>${v52Esc(p.main)}</td><td>${f(p.total)}</td><td>${f(p.avg)}</td><td>${f(p.weeks?p.total/p.weeks:0)}</td><td style="color:${oc(p.ot)};font-weight:700">${p.ot>0?'+':''}${f(p.ot)}</td><td>${p.sick}</td><td>${f(p.sick/months)}</td><td>${p.vac}</td><td>${p.hol}</td><td>${p.vacx.earned} / ${p.vacx.year}</td><td style="font-weight:700;color:${p.vacx.rest<0?'#f87171':'#4ade80'}">${String(p.vacx.rest).replace('.',',')}</td>${isAdmin?`<td><button type="button" class="v33btn" data-v52vac="${p.uid}" title="Eintritt / Resturlaub">✎</button></td>`:''}</tr>`).join('')}
  </tbody></table></div>`;
@@ -296,9 +296,9 @@ async function v52EditVac(uid,name,entry,carry){
 
 /* V52: Tätigkeiten – Kreisdiagramm (Baustelle / Magazin / E-Verteiler …) und Ranking-Tabelle */
 const V52_PIE=['#ec4899','#8b5cf6','#3b82f6','#22d3ee','#84cc16','#facc15','#f97316','#94a3b8'];
-function v52Activity(days){
+function v52Activity(days,withAbs){
  const groups=new Map(),rows=new Map(),num=x=>typeof tsNum==='function'?tsNum(x):Number(String(x||0).replace(',','.'))||0;
- for(const d of days){if(d.status&&d.status!=='arbeit')continue;for(const e of d.entries||[]){const h=num(e.hours);if(!h)continue;
+ for(const d of days){if(d.status&&d.status!=='arbeit'){if(withAbs&&d.h>0){const L={krank:'🤒 Krank',urlaub:'🌴 Urlaub',feiertag:'🎉 Feiertag'}[d.status]||'Abwesend';groups.set(L,(groups.get(L)||0)+d.h);const k='Abw|'+L,r=rows.get(k)||{label:L,group:'Abwesenheit',h:0,days:new Set()};r.h+=d.h;r.days.add(d.iso);rows.set(k,r);}continue;}for(const e of d.entries||[]){const h=num(e.hours);if(!h)continue;
   let g,label;
   if(e.kind==='site'||e.siteId){g='Baustelle';label=(typeof sites!=='undefined'&&sites.find(s=>String(s.id)===String(e.siteId)))?.name||e.work||'Baustelle';}
   else if(e.kind==='template'||e.templateId){label=(typeof tsTemplates!=='undefined'&&tsTemplates.find(t=>String(t.id)===String(e.templateId)))?.name||e.work||'Vorlage';g=label;}
@@ -315,7 +315,7 @@ function v52Pie(groups,total){if(!total)return '';const R=70,C=2*Math.PI*R;let o
  <ul>${g.map(([n,v],i)=>`<li><i style="background:${V52_PIE[i%8]}"></i><span>${v52Esc(n)}</span><b>${Math.round(v/total*100)}%</b><small>${f(v)} h</small></li>`).join('')}</ul></div>`;}
 function v52ActTable(rows,total){if(!rows.length)return '';const f=n=>String(Math.round(n*10)/10).replace('.',',');
  return `<div class="v52-tablewrap"><table class="v52-table"><thead><tr><th>#</th><th>Tätigkeit</th><th>Art</th><th>Stunden</th><th>Tage</th><th>Anteil</th></tr></thead><tbody>${rows.slice(0,15).map((r,i)=>`<tr><td>${i+1}</td><td>${v52Esc(r.label)}</td><td>${v52Esc(r.group===r.label?'Vorlage':r.group)}</td><td>${f(r.h)}</td><td>${r.days.size}</td><td><span class="v52-pct"><i style="width:${r.h/total*100}%"></i></span>${Math.round(r.h/total*100)}%</td></tr>`).join('')}</tbody></table></div>`;}
-function v52ActHtml(days,title){const a=v52Activity(days);if(!a.total)return '';return `<h4 class="v52-sub">${title||'Tätigkeiten'}</h4>${v52Pie(a.groups,a.total)}<h4 class="v52-sub">Ranking Tätigkeiten</h4>${v52ActTable(a.rows,a.total)}`;}
+function v52ActHtml(days,title,withAbs){const a=v52Activity(days,withAbs);if(!a.total)return '';return `<h4 class="v52-sub">${title||'Tätigkeiten'}</h4>${v52Pie(a.groups,a.total)}<h4 class="v52-sub">Ranking Tätigkeiten</h4>${v52ActTable(a.rows,a.total)}`;}
 (function(){const st=document.createElement('style');st.textContent=`.v52-pie{display:flex;gap:18px;align-items:center;flex-wrap:wrap;color:var(--text,#eef4fb)}.v52-pie svg{flex:none}.v52-pie ul{list-style:none;margin:0;padding:0;flex:1;min-width:180px}
 .v52-pie li{display:grid;grid-template-columns:14px 1fr auto auto;gap:8px;align-items:center;padding:5px 0;font-size:14px;border-bottom:1px solid rgba(255,255,255,.05)}.v52-pie li i{width:12px;height:12px;border-radius:4px}.v52-pie li small{color:var(--muted,#9AA6B8);min-width:52px;text-align:right}
 .v52-pct{display:inline-block;width:60px;height:6px;border-radius:9px;background:rgba(255,255,255,.08);margin-right:8px;vertical-align:middle;overflow:hidden}.v52-pct i{display:block;height:100%;background:linear-gradient(90deg,#ec4899,#8b5cf6)}`;document.head.append(st);})();
