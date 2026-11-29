@@ -168,7 +168,7 @@ function v52StatsHtml(){
  v52GradN=0;
  const from=v52Range(v52Period),days=v52Days().filter(d=>d.iso>=from);
  const f=n=>typeof tsNumFormat==='function'?tsNumFormat(n):n.toFixed(2);
- const work=days.filter(d=>d.h>0&&d.status==='arbeit'),total=work.reduce((a,d)=>a+d.h,0);
+ const work=days.filter(d=>d.h>0&&d.status==='arbeit'),workH=work.reduce((a,d)=>a+d.h,0),total=days.reduce((a,d)=>a+d.h,0),absH=total-workH;
  const arb=days.filter(d=>d.status==='arbeit'&&d.h>0),soll=arb.reduce((a,d)=>a+d.soll,0);
  const ot=arb.reduce((a,d)=>a+Math.max(0,d.h-d.soll),0);
  const weeks=new Set(days.map(d=>d.week)).size;
@@ -176,7 +176,7 @@ function v52StatsHtml(){
  const months=Math.max(1,{woche:.25,monat:1,m3:3,m6:6,m12:12}[v52Period]);
  const tabs=[['woche','Woche'],['monat','Monat'],['m3','3 Mon.'],['m6','6 Mon.'],['m12','12 Mon.']].map(([k,l])=>`<button type="button" data-v52p="${k}" class="${k===v52Period?'on':''}">${l}</button>`).join('');
  if(!days.length)return `<div class="v52-tabs">${tabs}</div><p class="muted" style="margin-top:10px">Für diesen Zeitraum gibt es noch keine Stundenzettel.</p>`;
- const avgDay=work.length?total/work.length:0;
+ const avgDay=work.length?workH/work.length:0;
  // Balken: Woche → pro Tag, Monat/3M → pro Woche, 6/12M → pro Monat
  let bars=[];
  if(v52Period==='woche'){const wd=['Mo','Di','Mi','Do','Fr','Sa','So'];const m=v52Monday(new Date());bars=wd.map((l,i)=>{const d=new Date(m+'T12:00:00');d.setDate(d.getDate()+i);const x=days.find(y=>y.iso===v52Iso(d));return {l,v:x?.h||0,dim:x&&x.status!=='arbeit'};}).filter((x,i)=>i<5||x.v);}
@@ -187,7 +187,7 @@ function v52StatsHtml(){
  const top=[...sm].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([l,v])=>({l,v}));
  const otc=ot<-0.01?'#f87171':ot>0.01?'#4ade80':'inherit';
  return `<div class="v52-tabs">${tabs}</div>
- <div class="v52-kpi"><div><b>${f(total)}</b><small>Stunden gesamt</small></div><div><b style="color:${otc}">${ot>0?'+':''}${f(ot)}</b><small>Überstunden</small></div><div><b>${f(avgDay)}</b><small>Ø h / Tag</small></div><div><b>${f(weeks?total/weeks:0)}</b><small>Ø h / Woche</small></div></div>
+ <div class="v52-kpi"><div><b>${f(total)}</b><small>Stunden gesamt${absH>0.01?'<br>davon '+f(absH)+' Krank/Urlaub':''}</small></div><div><b style="color:${otc}">${ot>0?'+':''}${f(ot)}</b><small>Überstunden</small></div><div><b>${f(avgDay)}</b><small>Ø h / Tag</small></div><div><b>${f(weeks?total/weeks:0)}</b><small>Ø h / Woche</small></div></div>
  <div class="v52-rings">${v52Ring(soll?arb.reduce((a,d)=>a+d.h,0)/soll*100:0,'Soll erfüllt',f(soll)+' h Soll','#ec4899','#8b5cf6')}${v52Ring(avgDay/8.5*100,'Ø Tag',f(avgDay)+' von 8,5 h','#3b82f6','#22d3ee')}${v52Ring(sollDays?sick/sollDays*100:0,'Krank',sick+' Tage'+(v52Period!=='woche'?' · Ø '+f(sick/months)+'/Mon.':''),'#f97316','#facc15')}${v52Ring(sollDays?vac/sollDays*100:0,'Urlaub',vac+' Tage','#84cc16','#22d3ee')}</div>
  <h4 class="v52-sub">${v52Period==='woche'?'Stunden pro Tag':v52Period==='monat'||v52Period==='m3'?'Stunden pro Woche':'Stunden pro Monat'}</h4>${v52Bars(bars)}
  ${v52ActHtml(days,'Was du am meisten machst')}`;
@@ -219,8 +219,8 @@ window.addEventListener('load',()=>{const rt=window.renderTimesheet;if(typeof rt
 /* V52: Dokumente → Statistik (alle Mitarbeiter, für Admin / E-Meister) */
 function v52DaysOf(sheets){const keep=v52Cache;v52Cache={sheets};try{return v52Days();}finally{v52Cache=keep;}}
 function v52Calc(days){
- const work=days.filter(d=>d.h>0&&d.status==='arbeit'),total=work.reduce((a,d)=>a+d.h,0),arb=days.filter(d=>d.status==='arbeit'&&d.h>0),soll=arb.reduce((a,d)=>a+d.soll,0);
- return {ist:arb.reduce((a,d)=>a+d.h,0),total,workDays:work.length,avg:work.length?total/work.length:0,weeks:new Set(days.map(d=>d.week)).size,soll,ot:arb.reduce((a,d)=>a+Math.max(0,d.h-d.soll),0),
+ const work=days.filter(d=>d.h>0&&d.status==='arbeit'),workH=work.reduce((a,d)=>a+d.h,0),total=days.reduce((a,d)=>a+d.h,0),absH=total-workH,arb=days.filter(d=>d.status==='arbeit'&&d.h>0),soll=arb.reduce((a,d)=>a+d.soll,0);
+ return {ist:arb.reduce((a,d)=>a+d.h,0),total,workDays:work.length,avg:work.length?workH/work.length:0,absH,weeks:new Set(days.map(d=>d.week)).size,soll,ot:arb.reduce((a,d)=>a+Math.max(0,d.h-d.soll),0),
   sick:days.filter(d=>d.status==='krank').length,vac:days.filter(d=>d.status==='urlaub').length,hol:days.filter(d=>d.status==='feiertag').length,sollDays:days.filter(d=>d.soll>0).length};
 }
 let v52TeamPeriod='monat',v52TeamRows=null,v52TeamFrom='';
