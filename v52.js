@@ -527,7 +527,7 @@ setInterval(()=>{
  v52AsMeisterUI();
 },800);
 
-/* V52: Live-Aktualisierung – alle 20 s fragen, ob sich etwas geändert hat; nur dann neu laden */
+/* V52: Live-Aktualisierung – alle 5 s fragen, ob sich etwas geändert hat; nur dann neu laden */
 (function(){
  let last=null,busy=false;
  async function tick(){
@@ -549,5 +549,5 @@ setInterval(()=>{
    last=v;
   }catch(_){}finally{busy=false;}
  }
- setInterval(tick,20000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick();});
+ setInterval(tick,5000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick();});
 })();
