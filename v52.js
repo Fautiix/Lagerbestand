@@ -526,3 +526,28 @@ setInterval(()=>{
  }
  v52AsMeisterUI();
 },800);
+
+/* V52: Live-Aktualisierung – alle 20 s fragen, ob sich etwas geändert hat; nur dann neu laden */
+(function(){
+ let last=null,busy=false;
+ async function tick(){
+  if(busy||document.visibilityState!=='visible'||!navigator.onLine||typeof currentUserProfile==='undefined'||!currentUserProfile)return;
+  busy=true;
+  try{const v=await rpc('app_v52_versions',{});if(!v)return;
+   if(last){
+    const page=typeof currentAppPage!=='undefined'?currentAppPage:'';
+    if(v.data!==last.data&&typeof loadAll==='function'){await loadAll();}
+    if(v.docs!==last.docs){
+     if(page==='pruefbereich'&&typeof renderReviewCenter==='function'){
+      const dirty=(typeof v34WeekDirty!=='undefined'&&v34WeekDirty)||document.querySelector('#v32ReviewFrame:not([hidden])');
+      if(!dirty){await renderReviewCenter();}else{const b=document.getElementById('v33Reload');if(b&&!b.dataset.v52){b.dataset.v52='1';b.textContent='⟳ Neu verfügbar';}}
+     }
+     if(page==='statistik'&&typeof v52OpenTeamStats==='function'){v52TeamRows=null;v52Cache=null;v52OpenTeamStats();}
+     if(page==='startseite'){v52Cache=null;try{renderStartseite();}catch(_){}}
+    }
+   }
+   last=v;
+  }catch(_){}finally{busy=false;}
+ }
+ setInterval(tick,20000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick();});
+})();
