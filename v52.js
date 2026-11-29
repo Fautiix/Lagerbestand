@@ -700,3 +700,6 @@ header.v38-top,.v38-top{padding-top:calc(10px + env(safe-area-inset-top))!import
 #accountGate>*{margin-top:auto;margin-bottom:auto}
 #reportOverlay,#v52PwGate{padding-top:env(safe-area-inset-top)}
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}`;document.head.append(st);})();
+
+/* V53: großes „+“ in der unteren Leiste entfernt (Buchen wird nicht genutzt) */
+(function(){const st=document.createElement('style');st.textContent=`.v38-bottom-plus{display:none!important}.v38-bottom{grid-template-columns:repeat(4,minmax(0,1fr))!important}`;document.head.append(st);})();
