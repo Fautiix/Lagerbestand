@@ -1762,7 +1762,21 @@ if(v32Review){
 
 /* V52: Fotos – im Prüfplatz/Geübten-Ansicht anzeigen und hinten ans PDF anhängen */
 const v52PhCache=new Map(),v52PhUrl=new Map();
-async function v52PhSigned(path){if(v52PhUrl.has(path))return v52PhUrl.get(path);
+/* V53: Fotos offline – Warteschlange in IndexedDB, Upload sobald Netz da ist */
+function v53Db(){return new Promise((ok,no)=>{const r=indexedDB.open('mv_fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('q');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function v53Put(path,blob){const db=await v53Db();return new Promise((ok,no)=>{const t=db.transaction('q','readwrite');t.objectStore('q').put(blob,path);t.oncomplete=ok;t.onerror=()=>no(t.error);});}
+async function v53Get(path){const db=await v53Db();return new Promise(ok=>{const r=db.transaction('q').objectStore('q').get(path);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null);});}
+async function v53Del(path){const db=await v53Db();return new Promise(ok=>{const t=db.transaction('q','readwrite');t.objectStore('q').delete(path);t.oncomplete=ok;t.onerror=ok;});}
+async function v53Keys(){const db=await v53Db();return new Promise(ok=>{const r=db.transaction('q').objectStore('q').getAllKeys();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>ok([]);});}
+async function v53UploadBlob(path,blob){const token=await getSiteToken();const r=await fetch(SITE_SUPABASE_URL+'/storage/v1/object/fotos/'+path,{method:'POST',headers:{apikey:SITE_SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,100));}
+let v53Flushing=false;
+async function v53FlushPhotos(){if(v53Flushing||!navigator.onLine)return;v53Flushing=true;let n=0;
+ try{for(const path of await v53Keys()){const blob=await v53Get(path);if(!blob){await v53Del(path);continue;}try{await v53UploadBlob(path,blob);await v53Del(path);n++;}catch(e){console.warn('Foto-Nachupload',path,e);}}}
+ finally{v53Flushing=false;}
+ if(n){try{setStatus('✓ '+n+' Foto(s) nachträglich hochgeladen');}catch(_){}}}
+window.addEventListener('online',()=>setTimeout(v53FlushPhotos,2000));setTimeout(v53FlushPhotos,4000);
+async function v52PhSigned(path){
+ try{const b=await v53Get(path);if(b){const u=URL.createObjectURL(b);v52PhUrl.set(path,u);return u;}}catch(_){}if(v52PhUrl.has(path))return v52PhUrl.get(path);
  try{const token=await getSiteToken();const r=await fetch(SITE_SUPABASE_URL+'/storage/v1/object/sign/fotos/'+path,{method:'POST',headers:{apikey:SITE_SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
   const j=await r.json();if(!r.ok||!j.signedURL)return '';const u=SITE_SUPABASE_URL+'/storage/v1'+j.signedURL;v52PhUrl.set(path,u);return u;}catch(_){return '';}}
 function v52AllPhotos(){const out=[];for(const m of [sheetModels?.first,sheetModels?.second])if(m&&Array.isArray(m.photos))out.push(...m.photos);return out;}
@@ -2314,19 +2328,21 @@ async function phShrink(file){
   return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.72));
 }
 async function phUpload(files){
-  const uid=phUser();if(!uid)return alert('Bitte zuerst anmelden.');if(!navigator.onLine)return alert('Fotos können nur mit Internet hochgeladen werden.');
+  const uid=phUser();if(!uid)return alert('Bitte zuerst anmelden.');
   model.photos=Array.isArray(model.photos)?model.photos:[];
   const list=[...files].slice(0,PH_MAX-model.photos.length);if(!list.length)return alert('Maximal '+PH_MAX+' Fotos pro Bericht.');
   const box=ez.querySelector('.v52-ph');if(box)box.querySelector('.v52-ph-msg').textContent='Lade '+list.length+' Foto(s) hoch …';
   for(const f of list){try{
-    const blob=await phShrink(f),path=`${uid}/${currentId||'ohne'}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.jpg`,token=await getSiteToken();
-    const r=await fetch(SITE_SUPABASE_URL+'/storage/v1/object/fotos/'+path,{method:'POST',headers:{apikey:SITE_SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'image/jpeg'},body:blob});
-    if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,100));
+    const blob=await phShrink(f),path=`${uid}/${currentId||'ohne'}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.jpg`;
+    /* zuerst lokal sichern, dann hochladen – ohne Netz bleibt es in der Warteschlange */
+    await v53Put(path,blob);
+    if(navigator.onLine){try{await v53UploadBlob(path,blob);await v53Del(path);}catch(e){console.warn('Foto später hochladen:',e);}}
     model.photos.push({path,at:new Date().toISOString()});phUrls.set(path,URL.createObjectURL(blob));
   }catch(e){alert('Foto konnte nicht hochgeladen werden: '+e.message);}}
   touch();render();
 }
 async function phUrl(path){if(phUrls.has(path))return phUrls.get(path);
+  try{const b=await v53Get(path);if(b){const u=URL.createObjectURL(b);phUrls.set(path,u);return u;}}catch(_){}
   try{const token=await getSiteToken();const r=await fetch(SITE_SUPABASE_URL+'/storage/v1/object/sign/fotos/'+path,{method:'POST',headers:{apikey:SITE_SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
    const j=await r.json();if(!r.ok||!j.signedURL)return '';const u=SITE_SUPABASE_URL+'/storage/v1'+j.signedURL;phUrls.set(path,u);return u;}catch(_){return '';}}
 function phHtml(edit){
@@ -2339,7 +2355,7 @@ function phHtml(edit){
 function phWire(){
   ez.querySelectorAll('img[data-ph]').forEach(async im=>{im.src=await phUrl(im.dataset.ph);im.onclick=()=>{const z=document.createElement('div');z.className='ez-zoom';z.innerHTML=`<img alt="Foto" src="${im.src}"><button type="button" aria-label="Schließen">✕</button>`;z.onclick=()=>z.remove();z.querySelector('button').onclick=ev=>{ev.stopPropagation();z.remove();};ez.appendChild(z);};});
   ez.querySelectorAll('[data-phin]').forEach(i=>i.onchange=()=>{if(i.files.length)phUpload(i.files);});
-  ez.querySelectorAll('[data-phdel]').forEach(b=>b.onclick=async ev=>{ev.stopPropagation();if(!confirm('Foto entfernen?'))return;const p=model.photos.splice(+b.dataset.phdel,1)[0];touch();render();
+  ez.querySelectorAll('[data-phdel]').forEach(b=>b.onclick=async ev=>{ev.stopPropagation();if(!confirm('Foto entfernen?'))return;const p=model.photos.splice(+b.dataset.phdel,1)[0];touch();render();v53Del(p.path).catch(()=>{});
     try{const token=await getSiteToken();await fetch(SITE_SUPABASE_URL+'/storage/v1/object/fotos/'+p.path,{method:'DELETE',headers:{apikey:SITE_SUPABASE_KEY,Authorization:'Bearer '+token}});}catch(_){}});
 }
 for(const [k,edit] of [['check',true],['polier',false]]){const orig=R[k];R[k]=(...a)=>{const r=orig(...a);try{const html=phHtml(edit);if(html){const inner=ez.querySelector('.ez-inner'),anchor=edit?inner?.querySelector('.ez-card'):inner?.querySelector('.ez-preview');if(anchor)anchor.insertAdjacentHTML('afterend',html);else inner?.insertAdjacentHTML('beforeend',html);phWire();}}catch(e){console.warn('Fotos:',e);}return r;};}

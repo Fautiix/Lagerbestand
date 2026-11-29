@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lagerbestand-v20261129-126';
+const CACHE_NAME = 'lagerbestand-v20261129-127';
 
 const APP_FILES = [
   './',
@@ -8,7 +8,7 @@ const APP_FILES = [
   './v50.js?v=2026-11-22-seite',
   './v52.js?v=46',
   './saison.js?v=3',
-  './montagebericht.html?v=2026-11-29-v53a'
+  './montagebericht.html?v=2026-11-29-v53b'
 ];
 
 self.addEventListener('install', event => {
