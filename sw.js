@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lagerbestand-v20261129-123';
+const CACHE_NAME = 'lagerbestand-v20261129-124';
 
 const APP_FILES = [
   './',

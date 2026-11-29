@@ -2261,7 +2261,7 @@ async function loginAdmin(){
  if(isAdmin){document.getElementById('adminPassword').value='';closeAdminModal();}
 }
 
-async function verifyAdminSession() {
+async function verifyAdminSession(v52Retry) {
   if (!authSession) {
     isAdmin = false;
     updateAdminUI();
@@ -2274,7 +2274,7 @@ async function verifyAdminSession() {
     });
 
     if (!response.ok) {
-      if (response.status === 401) { if (await refreshAuthSession()) return verifyAdminSession(); clearAuthSession(); }
+      if (response.status === 401) { if (!v52Retry && await refreshAuthSession()) return verifyAdminSession(true); clearAuthSession(); }
       else { isAdmin = v52OffGet('isadmin') === true; updateAdminUI(); }
       return;
     }
