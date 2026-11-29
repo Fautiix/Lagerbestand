@@ -2119,7 +2119,15 @@ function saveWarehousePieceModal() {
   renderWarehouseMaterials();
 }
 
-async function refreshAuthSession() {
+/* V52: Nur EIN Token-Refresh gleichzeitig – parallele Refreshs mit demselben Token führten zum Logout */
+let v52RefreshPromise=null;
+function refreshAuthSession(){if(!v52RefreshPromise)v52RefreshPromise=v52RefreshOnce().finally(()=>{v52RefreshPromise=null;});return v52RefreshPromise;}
+async function v52RefreshOnce(){
+  /* anderer Tab hat evtl. schon erneuert */
+  try{const st=JSON.parse(localStorage.getItem('materialverwaltung_auth')||'null');if(st&&st.refresh_token&&authSession&&st.refresh_token!==authSession.refresh_token){authSession=st;if(Number(st.expires_at||0)>Math.floor(Date.now()/1000)+60)return true;}}catch(_){}
+  return await v52RefreshRaw();
+}
+async function v52RefreshRaw() {
   if (!authSession || !authSession.refresh_token) return false;
   try {
     const response = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
@@ -2131,7 +2139,11 @@ async function refreshAuthSession() {
       body: JSON.stringify({ refresh_token: authSession.refresh_token })
     });
     if (!response.ok) {
-      if (response.status >= 400 && response.status < 500) clearAuthSession();
+      let body={};try{body=await response.json();}catch(_){}
+      /* nur bei wirklich ungültigem Refresh-Token abmelden – vorher prüfen, ob inzwischen ein neuer gespeichert ist */
+      let st=null;try{st=JSON.parse(localStorage.getItem('materialverwaltung_auth')||'null');}catch(_){}
+      if(st&&st.refresh_token&&st.refresh_token!==authSession?.refresh_token){authSession=st;return true;}
+      if (response.status===400||response.status===401) clearAuthSession();
       return false;
     }
     const session = await response.json();
@@ -2262,7 +2274,8 @@ async function verifyAdminSession() {
     });
 
     if (!response.ok) {
-      if (response.status === 401) clearAuthSession();
+      if (response.status === 401) { if (await refreshAuthSession()) return verifyAdminSession(); clearAuthSession(); }
+      else { isAdmin = v52OffGet('isadmin') === true; updateAdminUI(); }
       return;
     }
     const result = await response.json();
