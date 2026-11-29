@@ -227,6 +227,7 @@ let v52TeamPeriod='monat',v52TeamRows=null,v52TeamFrom='';
 function v52CanTeam(){return (typeof isAdmin!=='undefined'&&isAdmin)||(typeof isMeister!=='undefined'&&isMeister);}
 function v52TeamMode(){if(!v52CanTeam())return false;try{return localStorage.getItem('mv_v52_teamview')!=='0';}catch(_){return true;}}
 async function v52OpenTeamStats(){
+ v52TeamRows=null;
  const root=document.getElementById('statistik');if(!root)return;
  const can=v52CanTeam(),team=v52TeamMode();
  root.innerHTML=`<div class="v52-team"><div class="v52-head"><h2 style="margin:0">📊 Statistik</h2>${can?`<label class="v52-switch"><input type="checkbox" id="v52TeamToggle" ${team?'checked':''}> Ganzes Team anzeigen</label>`:'<small>Deine eigenen Zahlen</small>'}</div><div id="v52TeamBody" class="${team?'':'v52-statbox v52-today'}"><p class="muted">Wird geladen …</p></div></div>`;
