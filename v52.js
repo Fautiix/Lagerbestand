@@ -670,6 +670,7 @@ v52Every(async()=>{
   if(typeof nav==='function')window.navigateApp=function(p,...a){const cur=typeof currentAppPage!=='undefined'?currentAppPage:'';if(!internal&&cur&&cur!==p){stack.push(cur);if(stack.length>30)stack.shift();}return nav.call(this,p,...a);};
  });
  function closeTop(){
+  if(document.querySelector('.v53-quick')&&window.v53QuickClose){window.v53QuickClose();return true;}
   const sel=['#v52PwGate','.ez-zoom','.v34modal','.modal.open','.modal:not([hidden])[open]','.sheet.open','.more-sheet.open','#moreSheet:not([hidden])','dialog[open]'];
   for(const s of sel){const el=document.querySelector(s);if(el&&el.offsetParent!==null){if(el.id==='v52PwGate')return true;const btn=el.querySelector('[data-close],.close,.modal-close,[aria-label="Schließen"],button[aria-label*="chließ"]');if(btn){btn.click();return true;}if(el.tagName==='DIALOG'){el.close();return true;}el.remove?.();return true;}}
   const ov=document.getElementById('reportOverlay');if(ov&&!ov.hidden&&typeof closeMontagebericht==='function'){closeMontagebericht();return true;}
@@ -702,4 +703,23 @@ header.v38-top,.v38-top{padding-top:calc(10px + env(safe-area-inset-top))!import
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}`;document.head.append(st);})();
 
 /* V53: großes „+“ in der unteren Leiste entfernt (Buchen wird nicht genutzt) */
-(function(){const st=document.createElement('style');st.textContent=`.v38-bottom-plus{display:none!important}.v38-bottom{grid-template-columns:repeat(4,minmax(0,1fr))!important}`;document.head.append(st);})();
+/* V53: „+“ öffnet Schnellaktionen: Stundenzettel, Montagebericht, Notiz */
+(function(){
+ const st=document.createElement('style');st.textContent=`.v53-quick{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:70;background:var(--surface,#111926);border:1px solid var(--line2,#2A3750);border-radius:18px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:grid;gap:4px;min-width:230px;animation:v53up .18s ease-out both}
+@keyframes v53up{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+.v53-quick button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 14px;border:0;border-radius:12px;background:transparent;color:var(--text,#eef4fb);font:inherit;font-weight:650;font-size:15px;text-align:left;cursor:pointer}
+.v53-quick button:active,.v53-quick button:hover{background:var(--surface2,#162031)}
+.v53-quick-bg{position:fixed;inset:0;z-index:69;background:rgba(0,0,0,.35)}`;document.head.append(st);
+ function close(){document.querySelectorAll('.v53-quick,.v53-quick-bg').forEach(e=>e.remove());}
+ function open(){
+  if(document.querySelector('.v53-quick')){close();return;}
+  const bg=document.createElement('div');bg.className='v53-quick-bg';bg.onclick=close;
+  const m=document.createElement('div');m.className='v53-quick';m.setAttribute('role','menu');
+  const items=[['🕒','Stundenzettel',()=>navigateApp('stundenzettel')],['📄','Montagebericht',()=>openMontagebericht()],['📝','Notiz',()=>{navigateApp('notizen');setTimeout(()=>{try{openNoteModal();}catch(_){}},300);}]];
+  items.forEach(([i,l,f])=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.innerHTML=`<span style="font-size:20px">${i}</span><span>${l}</span>`;b.onclick=()=>{close();f();};m.append(b);});
+  document.body.append(bg,m);
+ }
+ window.v53QuickClose=close;
+ const wire=()=>{const p=document.querySelector('.v38-bottom-plus');if(!p)return false;p.setAttribute('aria-label','Neu erstellen');p.removeAttribute('onclick');p.onclick=e=>{e.preventDefault();open();};return true;};
+ if(!wire())window.addEventListener('load',wire);
+})();
