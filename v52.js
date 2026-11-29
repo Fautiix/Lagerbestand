@@ -579,6 +579,15 @@ v52Every(()=>{
  window.addEventListener('load',()=>{
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
    window.v52SwReg=reg;
+   /* V53: Updates automatisch einspielen */
+   const hadCtrl=!!navigator.serviceWorker.controller;let reloading=false;
+   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtrl||reloading)return;
+    const busy=()=>{const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||document.getElementById('reportOverlay')?.classList.contains('open')||(typeof tsSaveTimer!=='undefined'&&tsSaveTimer);};
+    const go=()=>{reloading=true;location.reload();};
+    if(!busy()){try{v38Toast('🔄 Neue Version wird geladen …',{kind:'ok'});}catch(_){}setTimeout(go,1200);return;}
+    if(!document.getElementById('v53Upd')){const b=document.createElement('button');b.id='v53Upd';b.textContent='🔄 Update bereit – jetzt aktualisieren';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:10001;background:#3567E0;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer';b.onclick=go;document.body.append(b);}
+   });
+   setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});
   }).catch(e=>console.warn('SW:',e));
  });

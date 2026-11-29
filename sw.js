@@ -1,12 +1,14 @@
-const CACHE_NAME = 'lagerbestand-v20261129-128';
+const CACHE_NAME = 'lagerbestand-v20261129-129';
 
 const APP_FILES = [
+  './manifest.webmanifest',
+  './icon-192.png',
   './',
   './index.html',
   './wochenplan.css?v=2026-11-20-tage2',
   './wochenplan.js?v=2026-11-20-tage',
   './v50.js?v=2026-11-22-seite',
-  './v52.js?v=47',
+  './v52.js?v=48',
   './saison.js?v=3',
   './montagebericht.html?v=2026-11-29-v53b'
 ];
@@ -91,7 +93,7 @@ self.addEventListener('push', event => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (_) { d = { title: 'Materialverwaltung', body: event.data ? event.data.text() : '' }; }
   event.waitUntil(self.registration.showNotification(d.title || 'Materialverwaltung', {
-    body: d.body || '', data: { page: d.page || 'startseite' }, tag: d.page || 'mv'
+    body: d.body || '', icon: './icon-192.png', badge: './icon-192.png', data: { page: d.page || 'startseite' }, tag: d.page || 'mv'
   }));
 });
 self.addEventListener('notificationclick', event => {
