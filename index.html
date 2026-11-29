@@ -2173,13 +2173,14 @@ async function authFetch(path, options = {}) {
   });
 }
 
-const V52_OFF='mv_v52_off_';
+const V52_OFF='mv_v52_off_';let v52CacheMode=false;
 function v52OffKey(k){return V52_OFF+(authSession?.user?.id||'x')+'_'+k;}
 function v52OffPut(k,v){try{localStorage.setItem(v52OffKey(k),JSON.stringify(v));}catch(_){}}
 function v52OffGet(k){try{const t=localStorage.getItem(v52OffKey(k));return t==null?undefined:JSON.parse(t);}catch(_){return undefined;}}
 function v52IsNetErr(e){return !navigator.onLine||e instanceof TypeError||/Sitzung abgelaufen|Failed to fetch|NetworkError|Load failed/i.test(String(e?.message||e));}
 async function supabase(path, options = {}) {
   const isGet=!options.method||String(options.method).toUpperCase()==='GET';
+  if(isGet&&v52CacheMode){const c=v52OffGet('rest_'+path);if(c!==undefined)return c;}
   try{const r=await v52SupabaseOnline(path,options);if(isGet)v52OffPut('rest_'+path,r);return r;}
   catch(e){if(isGet&&v52IsNetErr(e)){const c=v52OffGet('rest_'+path);if(c!==undefined)return c;}throw e;}
 }
@@ -2572,6 +2573,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 async function loadAll() {
   if(!currentUserProfile)return;
+  /* V52: Stammdaten nur neu laden, wenn sich in Supabase etwas geändert hat */
+  let v52Ver=null;try{v52Ver=await rpc('app_v52_data_version',{});}catch(_){}
+  v52CacheMode=v52Ver!=null&&String(v52OffGet('dataver'))===String(v52Ver)&&!window.v52ForceReload;
+  window.v52ForceReload=false;
   try {
     document.getElementById("lager").innerHTML = '<div class="loading">Lade Daten...</div>';
 
@@ -2587,9 +2592,11 @@ async function loadAll() {
     ]);
 
     await loadSiteStocks();
+    v52CacheMode=false;if(v52Ver!=null)v52OffPut('dataver',v52Ver);
     renderAll();
     if(currentAppPage==='wochenplan')window.WeekPlan?.open();
   } catch (error) {
+    v52CacheMode=false;
     console.error(error);
     document.getElementById("lager").innerHTML = `
       <div class="card">
