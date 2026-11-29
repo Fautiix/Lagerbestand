@@ -594,3 +594,7 @@ v52Every(()=>{
   if(typeof rp==='function')window.rpc=function(name){if(v52AsMeister&&!READ.includes(name))return Promise.reject(block());return rp.apply(this,arguments);};
  });
 })();
+
+/* V53: Standardzeiten – sobald an einem Werktag etwas eingetragen ist und noch keine Zeit steht: 07:00 bis 16:15 (Fr 13:15) */
+window.addEventListener('load',()=>{const rt=window.renderTimesheet;if(typeof rt!=='function')return;
+ window.renderTimesheet=function(...a){try{if(typeof tsData!=='undefined'&&tsData?.days)tsData.days.forEach((d,i)=>{if(i>4||!d)return;const used=(d.entries||[]).some(e=>e.work||e.hours||e.siteId||e.templateId);if(used&&!d.from&&!d.to){d.from='07:00';d.to=i===4?'13:15':'16:15';}});}catch(e){console.warn(e);}return rt.apply(this,a);};});
