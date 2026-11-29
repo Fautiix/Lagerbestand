@@ -684,3 +684,11 @@ v52Every(async()=>{
   lastBack=Date.now();try{v38Toast('Zum Beenden nochmal „Zurück“ drücken',{kind:'ok'});}catch(_){}arm();
  });
 })();
+
+/* V53: „Mehr“-Menü – Hintergrund scrollt nicht mehr mit */
+(function(){
+ const st=document.createElement('style');st.textContent=`#moreSheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}html.v53-lock,html.v53-lock body{overflow:hidden!important;overscroll-behavior:none!important;touch-action:none}html.v53-lock #moreSheet{touch-action:pan-y}`;document.head.append(st);
+ const sync=()=>{const m=document.getElementById('moreSheet');document.documentElement.classList.toggle('v53-lock',!!m&&!m.hidden);};
+ const hook=()=>{const m=document.getElementById('moreSheet');if(!m)return false;new MutationObserver(sync).observe(m,{attributes:true,attributeFilter:['hidden']});sync();return true;};
+ if(!hook())window.addEventListener('load',hook);
+})();
