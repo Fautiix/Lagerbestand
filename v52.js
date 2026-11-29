@@ -692,3 +692,11 @@ v52Every(async()=>{
  const hook=()=>{const m=document.getElementById('moreSheet');if(!m)return false;new MutationObserver(sync).observe(m,{attributes:true,attributeFilter:['hidden']});sync();return true;};
  if(!hook())window.addEventListener('load',hook);
 })();
+
+/* V53: iPhone/Notch – Inhalte nicht unter Statusleiste/Dynamic Island */
+(function(){const st=document.createElement('style');st.textContent=`
+header.v38-top,.v38-top{padding-top:calc(10px + env(safe-area-inset-top))!important}
+#accountGate{padding-top:calc(18px + env(safe-area-inset-top))!important;padding-bottom:calc(18px + env(safe-area-inset-bottom))!important;overflow:auto;align-items:flex-start}
+#accountGate>*{margin-top:auto;margin-bottom:auto}
+#reportOverlay,#v52PwGate{padding-top:env(safe-area-inset-top)}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}`;document.head.append(st);})();
