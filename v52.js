@@ -21,6 +21,10 @@
  try{localStorage.removeItem('mv_v52_gross');}catch(_){}
 })();
 
+/* V53: Ein gemeinsamer Taktgeber statt vieler Einzel-Timer; pausiert, wenn die App im Hintergrund ist */
+const v52Jobs=[];
+function v52Every(fn,ms){v52Jobs.push({fn,ms,last:0});}
+setInterval(()=>{if(document.visibilityState!=='visible')return;const now=Date.now();for(const j of v52Jobs){if(now-j.last>=j.ms){j.last=now;try{j.fn();}catch(e){console.warn('V52-Takt:',e);}}}},300);
 const v52Esc=x=>typeof escapeHtml==='function'?escapeHtml(String(x??'')):String(x??'');
 const v52Iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function v52Monday(d){d=new Date(d);d.setHours(12);d.setDate(d.getDate()-(d.getDay()+6)%7);return v52Iso(d);}
@@ -212,7 +216,10 @@ window.addEventListener('load',()=>{const rt=window.renderTimesheet;if(typeof rt
   if(tsView==='day'&&tsData?.days?.[tsActiveDay]){const el=document.getElementById('stundenzettel'),add=el?.querySelector('.tz-add');
    if(add&&!el.querySelector('.v52-status')){const cur=tsData.days[tsActiveDay].status||'arbeit',w=document.createElement('div');w.className='v52-status';
     w.innerHTML=Object.entries(V52_STATUS).map(([k,l])=>`<button type="button" data-s="${k}" class="${k===cur?'on':''}">${l}</button>`).join('');
-    w.onclick=ev=>{const b=ev.target.closest('[data-s]');if(!b)return;tsCapture();const d=tsData.days[tsActiveDay];if(b.dataset.s==='arbeit')delete d.status;else d.status=b.dataset.s;renderTimesheet();tsQueueSave();v52Cache=null;};
+    w.onclick=ev=>{const b=ev.target.closest('[data-s]');if(!b)return;tsCapture();const d=tsData.days[tsActiveDay],soll=V52_SOLL[tsActiveDay]||0,LBL={krank:'KRANK',urlaub:'URLAUB',feiertag:'FEIERTAG'};
+     const auto=e=>Object.values(LBL).includes(e.work);
+     if(b.dataset.s==='arbeit'){delete d.status;const had=(d.entries||[]).some(auto);d.entries=(d.entries||[]).filter(e=>!auto(e));if(had){d.from='';d.to='';}if(!d.entries.length&&typeof tsNewEntry==='function')d.entries=[tsNewEntry()];}
+     else{d.status=b.dataset.s;if(soll>0){d.from='07:00';d.to=tsActiveDay===4?'13:15':'16:15';d.entries=[{kind:'custom',work:LBL[b.dataset.s],order:'',hours:String(soll),we:'',hr:'',process:'',labor:''}];}else d.entries=[];}renderTimesheet();tsQueueSave();v52Cache=null;};
     const host=add.parentElement;host.insertBefore(w,host.firstChild);}}
  }catch(e){console.warn('V52 Status:',e);}return r;};});
 
@@ -350,12 +357,12 @@ async function v52CheckMustChange(){
   }catch(e){msg.textContent='Fehler: '+(/weak|short|length|characters/i.test(e.message)?'Passwort zu kurz oder zu einfach – bitte länger wählen.':e.message);}
  };
 }
-setInterval(()=>{if(typeof currentUserProfile!=='undefined'&&!currentUserProfile)v52PwShown=false;v52CheckMustChange();},2000);
+v52Every(()=>{if(typeof currentUserProfile!=='undefined'&&!currentUserProfile)v52PwShown=false;v52CheckMustChange();},2000);
 
 /* V52: Obere Suchleiste am PC nur im Lager; sonst mehr Platz (z. B. ganzer blauer Zettel im Prüfplatz) */
 (function(){const st=document.createElement('style');st.textContent=`@media(min-width:1100px){html:not(.v52-onlager) header.v38-top{display:none!important}html:not(.v52-onlager) .v33document iframe{height:calc(100dvh - 120px)!important}}`;document.head.append(st);
  const sync=()=>{const p=typeof currentAppPage!=='undefined'?currentAppPage:'';document.documentElement.classList.toggle('v52-onlager',p==='lager'||p==='');};
- setInterval(sync,400);sync();})();
+ v52Every(sync,400);sync();})();
 
 /* V52: Drucken im Prüfplatz (Monteurbericht und Stundenzettel) */
 function v52PrintBlob(blob,name){
@@ -406,7 +413,7 @@ window.addEventListener('load',()=>{const d=window.v33DrawReports;if(typeof d!==
   if(!home)home=box.parentElement;
   if(innerWidth>=1100){let f=side.querySelector('.v52-sidefoot');if(!f){f=document.createElement('div');f.className='v52-sidefoot';side.append(f);}if(box.parentElement!==f)f.append(box);}
   else if(box.parentElement!==home)home.prepend(box);};
- window.addEventListener('resize',place);setInterval(place,1500);document.addEventListener('DOMContentLoaded',place);place();})();
+ window.addEventListener('resize',place);v52Every(place,1500);document.addEventListener('DOMContentLoaded',place);place();})();
 
 /* V52: Prüfplatz – linke und mittlere Liste wachsen nicht mit dem geöffneten Zettel mit */
 (function(){const st=document.createElement('style');st.textContent=`@media(min-width:900px){#pruefbereich .v33grid{align-items:start}#pruefbereich .v33staff,#pruefbereich .v33reports{position:sticky;top:12px;max-height:calc(100dvh - 140px)}#pruefbereich .v33staff .v33scroll,#pruefbereich .v33reports .v33scroll{flex:1 1 auto;min-height:0}}`;document.head.append(st);})();
@@ -436,7 +443,7 @@ function v52MiniStats(){
  let drag=null,press=null,eatClick=0;
  const grid=()=>document.querySelector('#startseite .v34widgets');
  const editing=()=>typeof v34Editing!=='undefined'&&v34Editing;
- const sync=()=>{document.documentElement.classList.toggle('v52-editing',editing());document.querySelectorAll('#startseite .v34widget[draggable]').forEach(x=>x.removeAttribute('draggable'));};setInterval(sync,300);
+ const sync=()=>{document.documentElement.classList.toggle('v52-editing',editing());document.querySelectorAll('#startseite .v34widget[draggable]').forEach(x=>x.removeAttribute('draggable'));};v52Every(sync,300);
  const flip=(fn)=>{const g=grid();if(!g)return fn();const els=[...g.children],r=new Map(els.map(e=>[e,e.getBoundingClientRect()]));fn();els.forEach(e=>{const a=r.get(e),b=e.getBoundingClientRect();if(!a)return;const dx=a.left-b.left,dy=a.top-b.top;if(dx||dy){e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:180,easing:'ease-out'});}});};
  const finish=()=>{if(!drag)return;const g=grid();drag.ghost.remove();drag.el.classList.remove('v52-lift');
   try{const order=[...g.querySelectorAll('.v34widget[data-widget]')].map(e=>e.dataset.widget),p=v34Layout();p.widgets.sort((a,b)=>{const ia=order.indexOf(a.id),ib=order.indexOf(b.id);return (ia<0?999:ia)-(ib<0?999:ib);});v34Persist();renderStartseite();}catch(e){console.warn(e);}
@@ -470,7 +477,7 @@ function v52MiniStats(){
 .v52-rs{display:none;position:absolute;right:4px;bottom:4px;width:30px;height:30px;border-radius:10px;background:rgba(110,155,255,.9);color:#fff;font-size:15px;line-height:30px;text-align:center;touch-action:none;cursor:ew-resize;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .v52-editing .v34widgets .v34widget{position:relative}.v52-editing .v52-rs{display:block}`;document.head.append(st);
  const SIZES=['small','medium','full'];
- setInterval(()=>{if(!document.documentElement.classList.contains('v52-editing'))return;document.querySelectorAll('#startseite .v34widgets .v34widget[data-widget]').forEach(w=>{if(!w.querySelector('.v52-rs')){const h=document.createElement('div');h.className='v52-rs';h.textContent='⤢';h.title='Ziehen oder antippen: Größe ändern';w.append(h);}});},400);
+ v52Every(()=>{if(!document.documentElement.classList.contains('v52-editing'))return;document.querySelectorAll('#startseite .v34widgets .v34widget[data-widget]').forEach(w=>{if(!w.querySelector('.v52-rs')){const h=document.createElement('div');h.className='v52-rs';h.textContent='⤢';h.title='Ziehen oder antippen: Größe ändern';w.append(h);}});},400);
  let rs=null;
  document.addEventListener('pointerdown',e=>{const h=e.target.closest('.v52-rs');if(!h)return;e.stopPropagation();e.preventDefault();const w=h.closest('.v34widget');rs={w,x:e.clientX,moved:false};},true);
  document.addEventListener('pointermove',e=>{if(!rs)return;e.preventDefault();const g=rs.w.parentElement,col=g.getBoundingClientRect().width/Math.max(1,getComputedStyle(g).gridTemplateColumns.split(' ').length),steps=Math.round((e.clientX-rs.x)/(col*.8));if(steps){rs.moved=true;rs.x=e.clientX;set(rs.w,steps);}},{passive:false});
@@ -500,7 +507,7 @@ async function v52DrawMeister(){
 /* V52: Admin-Vorschau „Als E-Meister ansehen“ – nur für den echten Admin sichtbar */
 let v52AsMeister=false,v52RealAdmin=false;
 function v52ToggleAsMeister(on){
- v52AsMeister=on;
+ v52AsMeister=on;window.v52AsMeisterOn=on;
  if(on){isAdmin=false;try{adminViewEnabled=false;}catch(_){}isMeister=true;}
  else{isAdmin=true;}
  try{updateAdminUI();}catch(_){}
@@ -514,7 +521,7 @@ function v52AsMeisterUI(){
  else bar?.remove();
  document.querySelectorAll('.v52-asm-btn').forEach(b=>{b.hidden=!v52RealAdmin||v52AsMeister;});
 }
-setInterval(()=>{
+v52Every(()=>{
  if(typeof isAdmin==='undefined')return;
  if(isAdmin&&!v52AsMeister)v52RealAdmin=true;
  if(typeof currentUserProfile!=='undefined'&&!currentUserProfile){v52RealAdmin=false;if(v52AsMeister){v52AsMeister=false;}}
@@ -550,5 +557,40 @@ setInterval(()=>{
    last=v;
   }catch(_){}finally{busy=false;}
  }
- setInterval(tick,5000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick();});
+ v52Every(tick,5000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick();});
+})();
+
+/* V53: Fehlerprotokoll – Abstürze landen (anonymisiert auf Seite/Version) in Supabase */
+(function(){
+ const seen=new Set();let sent=0;
+ async function log(msg,src){
+  try{msg=String(msg||'').slice(0,800);if(!msg||seen.has(msg)||sent>=15||typeof currentUserProfile==='undefined'||!currentUserProfile||!navigator.onLine)return;seen.add(msg);sent++;
+   await supabase('app_error_log',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({page:typeof currentAppPage!=='undefined'?currentAppPage:'',message:msg,source:String(src||'').slice(0,300),version:document.querySelector('meta[name=app-version]')?.content||'',agent:navigator.userAgent.slice(0,200)})});
+  }catch(_){}
+ }
+ window.addEventListener('error',e=>{if(/ResizeObserver|Script error/.test(e.message||''))return;log(e.message,(e.filename||'').split('/').pop()+':'+e.lineno);});
+ window.addEventListener('unhandledrejection',e=>{const m=e.reason?.message||String(e.reason||'');if(/Failed to fetch|NetworkError|Load failed|abort/i.test(m))return;log(m,'promise');});
+ window.v52LogError=log;
+})();
+
+/* V53: Service-Worker anmelden – Offline-Start und zuverlässige Updates mit einem Neuladen */
+(function(){
+ if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;
+ window.addEventListener('load',()=>{
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+   window.v52SwReg=reg;
+   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});
+  }).catch(e=>console.warn('SW:',e));
+ });
+})();
+
+/* V53: In der Admin-Vorschau „Als E-Meister“ ist Speichern/Löschen gesperrt */
+(function(){
+ const READ=['app_v45_plan_get','app_v47_colors_get','app_is_reviewer','is_admin','app_v52_versions','app_v52_data_version','app_v52_team_activity','app_v52_touch','app_v52_must_change','app_v52_vacation_get','app_v52_colleagues','app_v49_style_get'];
+ const block=()=>{const e=new Error('Vorschau-Modus: Speichern ist gesperrt. Erst „Beenden“ tippen.');try{v38Toast(e.message,{kind:'err'});}catch(_){}return e;};
+ window.addEventListener('load',()=>{
+  const sb=window.supabase,rp=window.rpc;
+  if(typeof sb==='function')window.supabase=function(path,options={}){const m=String(options.method||'GET').toUpperCase();if(v52AsMeister&&m!=='GET'&&!String(path).startsWith('app_error_log'))return Promise.reject(block());return sb.apply(this,arguments);};
+  if(typeof rp==='function')window.rpc=function(name){if(v52AsMeister&&!READ.includes(name))return Promise.reject(block());return rp.apply(this,arguments);};
+ });
 })();

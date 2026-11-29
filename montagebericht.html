@@ -675,6 +675,7 @@ function refreshSelectContainer(id,html){
 }
 async function apiRest(path,options={}){
  const isGet=!options.method||String(options.method).toUpperCase()==='GET';
+ try{if(!isGet&&window.parent!==window&&window.parent.v52AsMeisterOn)throw new Error('Vorschau-Modus: Speichern ist gesperrt.');}catch(e){if(/Vorschau/.test(e.message))throw e;}
  const key='mv_v52_mb_'+path;
  try{const r=await v52ApiRestOnline(path,options);if(isGet){try{localStorage.setItem(key,JSON.stringify(r));}catch(_){}}return r;}
  catch(e){if(isGet&&(!navigator.onLine||e instanceof TypeError||/anmelden|fetch|Network/i.test(e.message))){const t=localStorage.getItem(key);if(t!=null)return JSON.parse(t);}throw e;}

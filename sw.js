@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lagerbestand-v20261129-124';
+const CACHE_NAME = 'lagerbestand-v20261129-125';
 
 const APP_FILES = [
   './',
@@ -6,15 +6,15 @@ const APP_FILES = [
   './wochenplan.css?v=2026-11-20-tage2',
   './wochenplan.js?v=2026-11-20-tage',
   './v50.js?v=2026-11-22-seite',
-  './v52.js?v=44',
+  './v52.js?v=45',
   './saison.js?v=3',
-  './montagebericht.html?v=2026-11-22-v52print'
+  './montagebericht.html?v=2026-11-29-v53a'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_FILES))
+      .then(cache => Promise.all(APP_FILES.map(f => cache.add(f).catch(() => null))))
       .then(() => self.skipWaiting())
   );
 });
