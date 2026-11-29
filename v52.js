@@ -598,3 +598,45 @@ v52Every(()=>{
 /* V53: Standardzeiten – sobald an einem Werktag etwas eingetragen ist und noch keine Zeit steht: 07:00 bis 16:15 (Fr 13:15) */
 window.addEventListener('load',()=>{const rt=window.renderTimesheet;if(typeof rt!=='function')return;
  window.renderTimesheet=function(...a){try{if(typeof tsData!=='undefined'&&tsData?.days)tsData.days.forEach((d,i)=>{if(i>4||!d)return;const used=(d.entries||[]).some(e=>e.work||e.hours||e.siteId||e.templateId);if(used&&!d.from&&!d.to){d.from='07:00';d.to=i===4?'13:15':'16:15';}});}catch(e){console.warn(e);}return rt.apply(this,a);};});
+
+/* V53: Push-Benachrichtigungen */
+const V53_VAPID='BIMOCY7Ez-ccDckaWXdEyhBsb4hj1WvQliBtEYUVu_hI8hDpv-jqAhn4eLeNsvxCcbrszv4JC-X_bEjitsdJwQ0';
+function v53PushSupported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+async function v53Notify(event,extra={}){
+ try{if(!navigator.onLine)return;const token=await getAuthToken();
+  await fetch(SUPABASE_URL+'/functions/v1/push',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({event,...extra})});
+ }catch(e){console.warn('Push:',e);}
+}
+async function v53PushEnable(){
+ if(!v53PushSupported()){alert(/iPhone|iPad/.test(navigator.userAgent)?'Am iPhone gehen Benachrichtigungen nur, wenn die App über „Teilen → Zum Home-Bildschirm“ installiert ist (ab iOS 16.4).':'Dieses Gerät/dieser Browser unterstützt keine Benachrichtigungen.');return;}
+ const perm=await Notification.requestPermission();if(perm!=='granted'){alert('Benachrichtigungen wurden nicht erlaubt. Du kannst sie in den Browser-Einstellungen für diese Seite freigeben.');return;}
+ try{
+  const reg=window.v52SwReg||await navigator.serviceWorker.ready;
+  const key=Uint8Array.from(atob(V53_VAPID.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-V53_VAPID.length%4)%4)),c=>c.charCodeAt(0));
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  await supabase('app_push_subs?on_conflict=endpoint',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({endpoint:sub.endpoint,user_id:currentUserProfile.user_id,sub:sub.toJSON()})});
+  try{localStorage.setItem('mv_v53_push','1');}catch(_){}
+  await v53Notify('test');
+  try{v38Toast('🔔 Benachrichtigungen sind eingeschaltet.',{kind:'ok'});}catch(_){}
+  v52Paint();
+ }catch(e){alert('Einschalten fehlgeschlagen: '+e.message);}
+}
+function v53PushOn(){try{return v53PushSupported()&&Notification.permission==='granted'&&localStorage.getItem('mv_v53_push')==='1';}catch(_){return false;}}
+/* Knopf in „Mein Tag“, solange noch nicht eingeschaltet */
+v52Every(()=>{const box=document.querySelector('#startseite [data-v52-today]');if(!box)return;const has=box.querySelector('.v53-push');
+ if(v53PushOn()){has?.remove();return;}
+ if(!has){const b=document.createElement('button');b.type='button';b.className='v53-push';b.textContent='🔔 Benachrichtigungen einschalten';b.style.cssText='margin-top:10px;width:100%;min-height:44px;border-radius:12px;border:1px dashed var(--line2,#2A3750);background:transparent;color:var(--text,#eef4fb);font-weight:700;cursor:pointer';b.onclick=v53PushEnable;box.append(b);}
+},1500);
+/* Klick auf Benachrichtigung → passende Seite öffnen */
+navigator.serviceWorker?.addEventListener('message',e=>{const p=e.data?.v53page;if(p&&typeof navigateApp==='function')navigateApp(p);});
+window.addEventListener('load',()=>{const p=new URLSearchParams(location.search).get('page');if(p)setTimeout(()=>{try{navigateApp(p);}catch(_){}},2500);});
+/* Ereignisse auslösen */
+window.addEventListener('load',()=>{const rp=window.rpc;if(typeof rp!=='function')return;
+ window.rpc=async function(name,body){const r=await rp.apply(this,arguments);
+  try{
+   if(name==='app_v50_submit_week')v53Notify('week_submitted',{kw:tsWeekLabel(body?.target_week)});
+   else if(name==='app_v34_review_week'&&['geprueft','spaeter'].includes(body?.new_status))v53Notify('week_reviewed',{target_user:body.target_user,status:body.new_status,kw:tsWeekLabel(body.target_week)});
+   else if(name==='app_v45_plan_save'&&body?.p_publish){const ids=[...new Set((Array.isArray(body.p_draft)?body.p_draft:(body.p_draft?.published||[])).flatMap(a=>a.employees||[]))];v53Notify('plan_published',{kw:tsWeekLabel(body.p_week),users:ids});}
+  }catch(e){console.warn('Push-Ereignis:',e);}
+  return r;};
+});

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lagerbestand-v20261129-127';
+const CACHE_NAME = 'lagerbestand-v20261129-128';
 
 const APP_FILES = [
   './',
@@ -6,7 +6,7 @@ const APP_FILES = [
   './wochenplan.css?v=2026-11-20-tage2',
   './wochenplan.js?v=2026-11-20-tage',
   './v50.js?v=2026-11-22-seite',
-  './v52.js?v=46',
+  './v52.js?v=47',
   './saison.js?v=3',
   './montagebericht.html?v=2026-11-29-v53b'
 ];
@@ -84,4 +84,21 @@ self.addEventListener('fetch', event => {
   // V36: Vorlagen und Monteurbericht tragen eine Version in der Adresse (?v=…).
   // Eine neue Version hat eine neue Adresse, deshalb einmal laden und dann aus dem Cache.
   event.respondWith(cacheFirst(request));
+});
+
+// V53: Push-Benachrichtigungen
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (_) { d = { title: 'Materialverwaltung', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(d.title || 'Materialverwaltung', {
+    body: d.body || '', data: { page: d.page || 'startseite' }, tag: d.page || 'mv'
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const page = event.notification.data?.page || 'startseite';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ('focus' in c) { c.postMessage({ v53page: page }); return c.focus(); } }
+    return self.clients.openWindow('./?page=' + encodeURIComponent(page));
+  }));
 });
