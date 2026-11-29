@@ -1349,7 +1349,7 @@ async function syncCurrentCloudReport(){
  const id=currentId,entry=reports[id];
  if(!entry)return;
  const task=cloudStoreReport(id,entry);v50CloudSyncs.set(id,task);
- try{await task;v52Pending(id,false);setStatus('✓ Auf dem Gerät und in Supabase gespeichert');}
+ try{await task;v52Pending(id,false);try{const m=sheetModels?.first||{},k='mv_v53_signed_'+id;if(String(m.sign_bauleitung||'').trim()&&!localStorage.getItem(k)){localStorage.setItem(k,'1');window.parent?.v53Notify?.('report_signed');}}catch(_){}setStatus('✓ Auf dem Gerät und in Supabase gespeichert');}
  catch(error){v52Pending(id,true);setStatus(navigator.onLine?'⚠ Nur auf diesem Gerät gespeichert! Cloud: '+error.message:'📴 Offline gespeichert – wird automatisch hochgeladen, sobald wieder Internet da ist.',!navigator.onLine);console.warn('Cloud-Monteurbericht:',error);}
  finally{if(v50CloudSyncs.get(id)===task)v50CloudSyncs.delete(id);}
 }
@@ -1813,7 +1813,9 @@ function v52PhPanel(){
  box.innerHTML=`<h2>📷 Fotos von der Arbeit (${ph.length})</h2><p class="tiny">Antippen zum Vergrößern. Die Fotos werden auch hinten an die PDF angehängt.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${ph.map((p,i)=>`<a target="_blank" rel="noopener" data-v52a="${esc(p.path)}"><img data-v52i="${esc(p.path)}" alt="Foto ${i+1}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#162031;display:block"></a>`).join('')}</div>`;
  box.querySelectorAll('[data-v52i]').forEach(async im=>{const u=await v52PhSigned(im.dataset.v52i);if(u){im.src=u;im.parentElement.href=u;}});
 }
-setInterval(()=>{try{v52PhPanel();}catch(_){}},1500);
+/* V53: nur prüfen, wenn sichtbar und der Bericht offen ist */
+function v53Active(){if(document.visibilityState!=='visible')return false;try{const o=window.parent?.document?.getElementById('reportOverlay');return !o||!o.hidden||document.body.dataset.review==='yes';}catch(_){return true;}}
+setInterval(()=>{if(!v53Active())return;try{v52PhPanel();}catch(_){}},1500);
 
 /* V52: PDF für den Prüfplatz (Drucken) – alle Blätter + Fotos */
 window.v52ReviewPdf=async function(){const orig={sheet:activeSheet,current:model},pages=[];
@@ -1830,7 +1832,7 @@ async function v52LoadMates(){if(v52Mates)return;v52Mates=[];try{const r=await a
  try{localStorage.setItem('mv_v52_mates',JSON.stringify(v52Mates));}catch(_){}
  let dl=document.getElementById('v52MateList');if(!dl){dl=document.createElement('datalist');dl.id='v52MateList';document.body.append(dl);}
  dl.innerHTML=v52Mates.map(n=>`<option value="${esc(n)}"></option>`).join('');}
-setInterval(()=>{void v52LoadMates();
+setInterval(()=>{if(!v53Active())return;void v52LoadMates();
  document.querySelectorAll('input[data-name],input[data-field^="monteur"],#directInput').forEach(inp=>{
   const isMate=inp.id!=='directInput'||/^monteur[1-4]$/.test(typeof editing!=='undefined'&&editing?.key||'');
   if(isMate&&inp.getAttribute('list')!=='v52MateList'){inp.setAttribute('list','v52MateList');inp.setAttribute('autocomplete','off');}

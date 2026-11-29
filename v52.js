@@ -582,7 +582,7 @@ v52Every(()=>{
    /* V53: Updates automatisch einspielen */
    const hadCtrl=!!navigator.serviceWorker.controller;let reloading=false;
    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtrl||reloading)return;
-    const busy=()=>{const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||document.getElementById('reportOverlay')?.classList.contains('open')||(typeof tsSaveTimer!=='undefined'&&tsSaveTimer);};
+    const busy=()=>{const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||!document.getElementById('reportOverlay')?.hidden||(typeof tsSaveTimer!=='undefined'&&tsSaveTimer);};
     const go=()=>{reloading=true;location.reload();};
     if(!busy()){try{v38Toast('🔄 Neue Version wird geladen …',{kind:'ok'});}catch(_){}setTimeout(go,1200);return;}
     if(!document.getElementById('v53Upd')){const b=document.createElement('button');b.id='v53Upd';b.textContent='🔄 Update bereit – jetzt aktualisieren';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:10001;background:#3567E0;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer';b.onclick=go;document.body.append(b);}
@@ -649,3 +649,13 @@ window.addEventListener('load',()=>{const rp=window.rpc;if(typeof rp!=='function
   }catch(e){console.warn('Push-Ereignis:',e);}
   return r;};
 });
+
+/* V53: Admin – letzte Fehler der Geräte unter der Accountliste */
+v52Every(async()=>{
+ if(typeof isAdmin==='undefined'||!isAdmin)return;const list=document.getElementById('accountList');if(!list||!list.offsetParent||document.getElementById('v53Errors'))return;
+ const box=document.createElement('section');box.id='v53Errors';box.style.cssText='margin-top:16px';box.innerHTML='<h3 style="margin:0 0 6px">🛠 Letzte Fehler auf Geräten</h3><p class="muted" style="margin:0">Wird geladen …</p>';list.after(box);
+ try{const rows=await supabase('app_error_log?select=created_at,page,message,source,version,user_id&order=created_at.desc&limit=15');
+  const name=id=>(typeof reviewProfiles!=='undefined'&&reviewProfiles.find?.(p=>p.user_id===id)?.name)||'';
+  box.innerHTML='<h3 style="margin:0 0 6px">🛠 Letzte Fehler auf Geräten</h3>'+(!rows?.length?'<p class="muted" style="margin:0">✓ Keine Fehler gemeldet.</p>':`<div style="display:grid;gap:6px">${rows.map(r=>`<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px"><b>${v52Esc(new Date(r.created_at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</b> · ${v52Esc(r.page||'–')}${name(r.user_id)?' · '+v52Esc(name(r.user_id)):''}<br><span style="color:#f87171">${v52Esc(r.message)}</span><br><small class="muted">${v52Esc(r.source||'')} · ${v52Esc(r.version||'')}</small></div>`).join('')}</div>`);
+ }catch(e){box.innerHTML='<p class="muted">Fehlerliste nicht verfügbar.</p>';}
+},2000);
