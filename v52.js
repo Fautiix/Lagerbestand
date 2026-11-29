@@ -659,3 +659,28 @@ v52Every(async()=>{
   box.innerHTML='<h3 style="margin:0 0 6px">🛠 Letzte Fehler auf Geräten</h3>'+(!rows?.length?'<p class="muted" style="margin:0">✓ Keine Fehler gemeldet.</p>':`<div style="display:grid;gap:6px">${rows.map(r=>`<div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px"><b>${v52Esc(new Date(r.created_at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</b> · ${v52Esc(r.page||'–')}${name(r.user_id)?' · '+v52Esc(name(r.user_id)):''}<br><span style="color:#f87171">${v52Esc(r.message)}</span><br><small class="muted">${v52Esc(r.source||'')} · ${v52Esc(r.version||'')}</small></div>`).join('')}</div>`);
  }catch(e){box.innerHTML='<p class="muted">Fehlerliste nicht verfügbar.</p>';}
 },2000);
+
+/* V53: Android-Zurück-Taste – erst Fenster schließen, dann zur vorherigen Seite, auf Start: zweimal drücken zum Beenden */
+(function(){
+ const stack=[];let lastBack=0,internal=false;
+ const arm=()=>{try{history.pushState({v53:Date.now()},'');}catch(_){}};
+ window.addEventListener('load',()=>{
+  arm();
+  const nav=window.navigateApp;
+  if(typeof nav==='function')window.navigateApp=function(p,...a){const cur=typeof currentAppPage!=='undefined'?currentAppPage:'';if(!internal&&cur&&cur!==p){stack.push(cur);if(stack.length>30)stack.shift();}return nav.call(this,p,...a);};
+ });
+ function closeTop(){
+  const sel=['#v52PwGate','.ez-zoom','.v34modal','.modal.open','.modal:not([hidden])[open]','.sheet.open','.more-sheet.open','#moreSheet:not([hidden])','dialog[open]'];
+  for(const s of sel){const el=document.querySelector(s);if(el&&el.offsetParent!==null){if(el.id==='v52PwGate')return true;const btn=el.querySelector('[data-close],.close,.modal-close,[aria-label="Schließen"],button[aria-label*="chließ"]');if(btn){btn.click();return true;}if(el.tagName==='DIALOG'){el.close();return true;}el.remove?.();return true;}}
+  const ov=document.getElementById('reportOverlay');if(ov&&!ov.hidden&&typeof closeMontagebericht==='function'){closeMontagebericht();return true;}
+  const ts=typeof tsView!=='undefined'&&typeof currentAppPage!=='undefined'&&currentAppPage==='stundenzettel'&&tsView==='day';if(ts){tsView='overview';try{renderTimesheet();}catch(_){}return true;}
+  return false;
+ }
+ window.addEventListener('popstate',()=>{
+  if(closeTop()){arm();return;}
+  const page=typeof currentAppPage!=='undefined'?currentAppPage:'startseite';
+  if(page!=='startseite'){const prev=stack.pop()||'startseite';internal=true;try{navigateApp(prev);}finally{internal=false;}arm();return;}
+  if(Date.now()-lastBack<2000){history.back();return;}
+  lastBack=Date.now();try{v38Toast('Zum Beenden nochmal „Zurück“ drücken',{kind:'ok'});}catch(_){}arm();
+ });
+})();
