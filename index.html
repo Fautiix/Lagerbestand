@@ -3,7 +3,23 @@
 <html lang="de">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" name="viewport"/><style id="v51-nozoom">html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}@media(max-width:900px){input,select,textarea{font-size:16px!important}}</style><script id="v51-nozoom-js">["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});</script>
+<meta content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" name="viewport"/><style id="v51-nozoom">html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}@media(max-width:900px){input,select,textarea{font-size:16px!important}}
+/* V54: Änderungsverlauf */
+details.mv30-item{display:block!important;padding:0!important;overflow:hidden}
+details.mv30-item>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+details.mv30-item>summary::-webkit-details-marker{display:none}
+details.mv30-item>summary .v54sumt{font-weight:700;color:#e6effc}
+details.mv30-item>summary small{color:#9daec5;font-size:12px}
+details.mv30-item[open]>summary{border-bottom:1px solid #38455d}
+.v54review{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:rgba(34,197,94,.08)}
+.v54rvtext{display:flex;flex-direction:column;gap:3px}.v54rvtext span{color:#9daec5;font-size:12px}
+.v54sig{max-width:160px;max-height:60px;background:#fff;border-radius:6px;padding:3px;vertical-align:middle}
+.v54row{padding:9px 14px;border-top:1px solid #2c3a4f;font-size:13px;overflow-wrap:anywhere}
+.v54field{color:#add4ff;font-weight:600;margin-bottom:3px}
+.v54vals{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.v54old{color:#f3a3a3;text-decoration:line-through;text-decoration-color:rgba(243,163,163,.5)}
+.v54new{color:#9ee6b4}.v54arrow{color:#6f839c}.v54empty{color:#6f839c;text-decoration:none}
+</style><script id="v51-nozoom-js">["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});</script>
 <title>Materialverwaltung V45 · Wochenplan</title>
 <link href="./manifest.json" rel="manifest"/><meta name="theme-color" content="#0b0d10"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Material"><link rel="icon" href="./icon-192.png">
 <meta content="#0b1423" name="theme-color"/>
@@ -2543,27 +2559,62 @@ async function reviewOpen(type,owner,id){if(!isMeister||!v32CanLeaveReview())ret
 }
 function v32RefreshReviewRow(id,result,doc){const row=reviewRows.find(r=>r.type==='blue'&&r.id===id);if(row){row.review_status=result.review_status;row.updated_at=result.updated_at;if(doc)row.document=doc;}v32DrawPeople();}
 function v33AfterApproval(id){if(currentAppPage!=='pruefbereich'||v32SelectedReport!==id||v33Type!=='blue')return;const rows=v33OwnerRows().filter(r=>r.type==='blue');const idx=rows.findIndex(r=>r.id===id);const next=rows.slice(idx+1).find(r=>v33Status(r)==='offen')||rows.slice(0,idx).find(r=>v33Status(r)==='offen');if(next){if(v32ReviewFilter==='geprueft'||v32ReviewFilter==='spaeter')v32ReviewFilter='offen';reviewOpen('blue',next.owner,next.id);}}
-function v30CleanValue(v){
- if(typeof v==='string' && (v.length>180 || v.startsWith('data:image/')))return '[Langer Text / Unterschrift]';
- return typeof v==='object'?JSON.stringify(v):String(v??'');
-}
-function v30Changes(before,after,prefix='',depth=0){
+/* V54: Änderungsverlauf verständlich anzeigen (deutsche Namen, Datum, Unterschrift als Bild) */
+const v54Labels={reviewStatus:'Prüfstatus',checkedBy:'Geprüft von',reviewedAt:'Geprüft am',reviewSignature:'Unterschrift E-Meister',employee:'Mitarbeiter',persNr:'Personalnummer',days:'',entries:'',from:'Beginn',to:'Ende',status:'Status',hours:'Stunden',we:'WE',hr:'HR',orderType:'Art',process:'Vorgang',work:'Tätigkeit',order:'Auftragsnummer',labor:'Arbeitszeit',kind:'Art',deleted:'Gelöscht',data:'',extraData:'',
+ kunde:'Kunde',standort:'Standort',auftragsnummer:'Auftragsnummer',arbeiten:'Ausgeführte Arbeiten',maengel:'Mängel',angeordnet:'Angeordnet von',polier:'Polier',monteur1:'Monteur 1',monteur2:'Monteur 2',abfahrt1:'Abfahrt',abfahrt2:'Abfahrt 2',rueckkehr1:'Rückkehr',rueckkehr2:'Rückkehr 2',km1:'Kilometer',km2:'Kilometer 2',kfz1:'Fahrzeug',kfz2:'Fahrzeug 2',jahr:'Jahr',reportNumber:'Berichtsnummer',photos:'Fotos',employeeCount:'Anzahl Mitarbeiter',workTasks:'Tätigkeiten',ezDayPause:'Pause',sign_meister:'Unterschrift E-Meister',sign_monteur:'Unterschrift Monteur',sign_bauleitung:'Unterschrift Bauleitung'};
+const v54Hidden=/^(importSource|templateId|siteId|vehicle\dId|vehicle2Enabled|ezNoVehicle|_.*|.*_(dx|dy|scale|font)|kmMode\d|quarterCustom_.*)$/;
+const v54Status={offen:'Ungeprüft',geprueft:'Geprüft',spaeter:'Zurückgestellt'};
+const v54Wd=['Mo','Di','Mi','Do','Fr','Sa','So'];
+function v54Date(v){const d=new Date(v);return isNaN(d)?String(v):d.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+function v54Label(path,r){const out=[];for(let i=0;i<path.length;i++){const k=path[i],prev=path[i-1];
+ if(prev==='days'&&/^\d+$/.test(k)){let t=v54Wd[+k]||('Tag '+(+k+1));if(r?.report_type==='week'&&/^\d{4}-\d{2}-\d{2}$/.test(r.report_key||'')){const d=new Date(r.report_key+'T00:00:00');d.setDate(d.getDate()+ +k);t+=' '+d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});}out.push(t);continue;}
+ if(prev==='entries'&&/^\d+$/.test(k)){out.push('Eintrag '+(+k+1));continue;}
+ if(/^mat(\d+)_(name|menge)$/.test(k)){const m=k.match(/^mat(\d+)_(name|menge)$/);out.push('Material '+m[1]+(m[2]==='menge'?' Menge':''));continue;}
+ if(/^date_(\w+)$/.test(k)){out.push('Datum '+k.slice(5));continue;}
+ const lab=v54Labels[k];if(lab==='')continue;out.push(lab||k);}
+ return out.join(' · ')||'Eintrag';}
+function v54Value(v,key){
+ if(v===undefined||v===null||v==='')return '<span class="v54empty">–</span>';
+ if(typeof v==='string'&&v.startsWith('data:image/'))return `<img class="v54sig" src="${escapeHtml(v)}" alt="Unterschrift">`;
+ if(typeof v==='boolean')return v?'Ja':'Nein';
+ if(key==='reviewStatus'||key==='status')return escapeHtml(v54Status[v]||v);
+ if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v))return escapeHtml(v54Date(v));
+ if(typeof v==='object')return escapeHtml(Array.isArray(v)?v.length+' Einträge':'(geändert)');
+ const t=String(v);return escapeHtml(t.length>160?t.slice(0,160)+' …':t);}
+function v30Changes(before,after,path=[],depth=0){
  if(JSON.stringify(before)===JSON.stringify(after))return [];
- if(depth<5 && before&&after&&typeof before==='object'&&typeof after==='object'&&!Array.isArray(before)&&!Array.isArray(after)){
-  return [...new Set([...Object.keys(before),...Object.keys(after)])].flatMap(k=>v30Changes(before[k],after[k],prefix?prefix+' · '+k:k,depth+1));
+ if(depth<6&&before&&after&&typeof before==='object'&&typeof after==='object'&&Array.isArray(before)===Array.isArray(after)){
+  return [...new Set([...Object.keys(before),...Object.keys(after)])].flatMap(k=>v30Changes(before[k],after[k],[...path,k],depth+1));
  }
- return [{field:prefix||'Eintrag',old:v30CleanValue(before),next:v30CleanValue(after)}];
+ return [{path,key:path[path.length-1]||'',old:before,next:after}];
 }
+const v54ReviewKeys=['reviewStatus','checkedBy','reviewedAt','reviewSignature'];
+function v54Review(r){const o=r.old_data||{},n=r.new_data||{};if(!v54ReviewKeys.some(k=>JSON.stringify(o[k])!==JSON.stringify(n[k])))return null;
+ const st=n.reviewStatus||(n.reviewedAt&&n.reviewSignature?'geprueft':'offen'),was=o.reviewStatus||(o.reviewedAt&&o.reviewSignature?'geprueft':'offen');
+ const who=n.checkedBy||r.actor_name||'E-Meister',when=n.reviewedAt||r.created_at;
+ if(st==='geprueft'&&was!=='geprueft')return{icon:'✅',text:'Geprüft von '+who,when,sig:n.reviewSignature};
+ if(st==='geprueft')return{icon:'✍',text:'Prüfung aktualisiert von '+who,when,sig:n.reviewSignature};
+ if(st==='spaeter')return{icon:'⏸',text:'Zurückgestellt von '+(r.actor_name||who),when:r.created_at};
+ if(was==='geprueft')return{icon:'↩',text:'Prüfung zurückgenommen von '+(r.actor_name||who),when:r.created_at};
+ return{icon:'✎',text:'Prüfung bearbeitet von '+(r.actor_name||who),when:r.created_at};}
+function v54AuditTitle(r){const typ=r.report_type==='week'?'Stundenzettel'+(/^\d{4}-\d{2}-\d{2}$/.test(r.report_key||'')?' KW '+tsKw(r.report_key):''):'Monteurbericht';
+ const rv=v54Review(r),other=v54OtherChanges(r).length;
+ if(rv&&!other)return `${rv.icon} ${typ} · ${rv.text.replace(/ von .*/,'')}`;
+ if(r.new_data?.deleted)return `🗑 ${typ} gelöscht`;
+ return `✏ ${typ} · ${other} Änderung${other===1?'':'en'}`;}
+function v54OtherChanges(r){return v30Changes(r.old_data,r.new_data).filter(x=>!(x.path.length===1&&v54ReviewKeys.includes(x.key))&&!x.path.some(k=>v54Hidden.test(k)));}
 function v30ShowDiff(r){
- const changes=v30Changes(r.old_data,r.new_data);
- return changes.length?changes.slice(0,70).map(x=>`<div class="mv30-diffrow"><strong>${escapeHtml(x.field)}</strong><div><span>Vorher: ${escapeHtml(x.old)}</span><br><span>Nachher: ${escapeHtml(x.next)}</span></div></div>`).join(''):'Keine inhaltliche Änderung.';
+ const rv=v54Review(r),changes=v54OtherChanges(r);let h='';
+ if(rv)h+=`<div class="v54review"><div class="v54rvtext"><b>${rv.icon} ${escapeHtml(rv.text)}</b><span>${escapeHtml(v54Date(rv.when))}</span></div>${rv.sig&&String(rv.sig).startsWith('data:image/')?`<img class="v54sig" src="${escapeHtml(rv.sig)}" alt="Unterschrift">`:''}</div>`;
+ if(changes.length)h+=changes.slice(0,70).map(x=>`<div class="v54row"><div class="v54field">${escapeHtml(v54Label(x.path,r))}</div><div class="v54vals"><span class="v54old">${v54Value(x.old,x.key)}</span><span class="v54arrow">→</span><span class="v54new">${v54Value(x.next,x.key)}</span></div></div>`).join('')+(changes.length>70?`<div class="v54row">… und ${changes.length-70} weitere</div>`:'');
+ return h||'<div class="v54row">Keine inhaltliche Änderung.</div>';
 }
 async function showReviewAudit(type,owner,id){
  try{
   const rows=await supabase('app_report_audit?select=actor_user_id,actor_name,created_at,old_data,new_data&report_type=eq.'+type+'&owner_user_id=eq.'+encodeURIComponent(owner)+'&report_key=eq.'+encodeURIComponent(id)+'&order=created_at.desc&limit=60');
   let modal=document.getElementById('v30AuditModal');
   if(!modal){modal=document.createElement('div');modal.id='v30AuditModal';modal.className='mv30-modal';document.body.appendChild(modal);}
-  modal.innerHTML=`<div class="mv30-modalbox"><button class="btn" onclick="document.getElementById('v30AuditModal').style.display='none'">✕ Schließen</button><h2>Änderungsverlauf</h2>${rows.length?rows.map(r=>`<details class="mv30-item"><summary><strong>${escapeHtml(r.actor_name||'Bearbeiter')}</strong> · ${escapeHtml(reviewDate(r.created_at))}</summary>${v30ShowDiff(r)}</details>`).join(''):'Noch keine Änderungen vorhanden.'}</div>`;
+  modal.innerHTML=`<div class="mv30-modalbox"><button class="btn" onclick="document.getElementById('v30AuditModal').style.display='none'">✕ Schließen</button><h2>Änderungsverlauf</h2>${rows.length?rows.map(r=>`<details class="mv30-item"><summary><span class="v54sumt">${escapeHtml(v54AuditTitle(r))}</span><small>${escapeHtml(r.actor_name||'Bearbeiter')} · ${escapeHtml(v54Date(r.created_at))}</small></summary>${v30ShowDiff(r)}</details>`).join(''):'Noch keine Änderungen vorhanden.'}</div>`;
   modal.style.display='flex';
  }catch(e){alert('Änderungsverlauf konnte nicht geladen werden: '+e.message);}
 }
@@ -2572,7 +2623,7 @@ async function showMyCorrections(){
  try{
  const rows=await supabase('app_report_audit?select=report_type,report_key,actor_user_id,actor_name,created_at,old_data,new_data&owner_user_id=eq.'+encodeURIComponent(currentUserProfile.user_id)+'&actor_user_id=neq.'+encodeURIComponent(currentUserProfile.user_id)+'&order=created_at.desc&limit=30');
  const p=document.getElementById('myReviewChanges');if(!p)return;
- p.innerHTML=rows.length?rows.map(r=>`<details class="mv30-item"><summary>✏ ${escapeHtml(r.actor_name||'E-Meister')} · ${r.report_type==='week'?'Stundenzettel':'Monteurbericht'} · ${escapeHtml(reviewDate(r.created_at))}</summary>${v30ShowDiff(r)}</details>`).join(''):'Keine fremden Änderungen an deinen Berichten.';
+ p.innerHTML=rows.length?rows.map(r=>`<details class="mv30-item"><summary><span class="v54sumt">${escapeHtml(v54AuditTitle(r))}</span><small>${escapeHtml(r.actor_name||'E-Meister')} · ${escapeHtml(v54Date(r.created_at))}</small></summary>${v30ShowDiff(r)}</details>`).join(''):'Keine fremden Änderungen an deinen Berichten.';
  }catch(e){console.warn('Änderungen laden:',e.message);}
 }
 
