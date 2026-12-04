@@ -1498,6 +1498,18 @@ button.tz-miniday{cursor:pointer}
 @media(max-width:600px){.tz-day{grid-template-columns:82px minmax(0,1fr) auto 14px;padding:12px}.tz-entry .ts-row{grid-template-columns:1fr}.tz-current{padding:16px}.tz-mini{gap:4px}}
 .v38-rowlink{background:none!important;border:0!important;padding:0!important;color:var(--text)!important;font:inherit;font-weight:550;cursor:pointer;text-align:left}
 .v38-lagersearch{margin:0 0 14px}
+
+/* V55: Kleine iPhones – alles scrollbar, nichts unter der Tastatur/Toolbar versteckt */
+html,body{overflow-x:clip}
+#accountGate{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;align-items:flex-start!important;padding:14px 12px calc(30px + env(safe-area-inset-bottom))!important}
+#accountGate .account-card{margin:auto}
+.mv30-modal[style*="flex"]{overflow-y:auto;-webkit-overflow-scrolling:touch;align-items:flex-start!important}
+.mv30-modal .mv30-modalbox{margin:auto}
+.modal,.mv30-modalbox{max-height:90dvh}
+@media (max-width:380px){
+ #accountGate .account-card{padding:16px}
+ .modal-bg .modal,.mv30-modalbox{max-height:calc(100dvh - 16px)}
+}
 </style>
 <link rel="stylesheet" href="./wochenplan.css?v=2026-11-20-tage2"/>
 </head>

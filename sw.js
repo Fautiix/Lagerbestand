@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lagerbestand-v20261204-139';
+const CACHE_NAME = 'lagerbestand-v20261204-140';
 
 const APP_FILES = [
   './manifest.json',
