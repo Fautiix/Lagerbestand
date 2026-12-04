@@ -339,14 +339,18 @@ async function v52CheckMustChange(){
  if(v52PwShown||typeof currentUserProfile==='undefined'||!currentUserProfile||!navigator.onLine)return;
  let must=false;try{must=await rpc('app_v52_must_change',{});}catch(_){return;}
  v52PwShown=true;if(!must)return;
- const o=document.createElement('div');o.id='v52PwGate';o.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(5,9,16,.92);display:grid;place-items:center;padding:18px';
- o.innerHTML=`<div class="account-card" style="max-width:420px;width:100%"><div class="account-logo">🔑</div><h2>Eigenes Passwort festlegen</h2>
+ const o=document.createElement('div');o.id='v52PwGate';o.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(5,9,16,.92);display:block;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:18px 14px calc(18px + env(safe-area-inset-bottom))';
+ o.innerHTML=`<div class="account-card" style="max-width:420px;width:100%;margin:12px auto 40px"><div class="account-logo">🔑</div><h2>Eigenes Passwort festlegen</h2>
  <p>Du hast dich mit dem Startcode angemeldet. Bitte lege jetzt dein eigenes Passwort fest (mindestens 8 Zeichen).</p>
- <label for="v52Pw1">Neues Passwort</label><input id="v52Pw1" type="password" autocomplete="new-password">
- <label for="v52Pw2">Passwort wiederholen</label><input id="v52Pw2" type="password" autocomplete="new-password">
+ <label for="v52Pw1">Neues Passwort</label><input id="v52Pw1" type="password" autocomplete="new-password" enterkeyhint="next">
+ <label for="v52Pw2">Passwort wiederholen</label><input id="v52Pw2" type="password" autocomplete="new-password" enterkeyhint="done">
  <button class="btn primary full" id="v52PwSave" type="button">Passwort speichern</button><p id="v52PwMsg" class="muted" role="alert"></p></div>`;
  document.body.append(o);
  const msg=o.querySelector('#v52PwMsg');
+ /* V55: Return auf der Tastatur = weiter / speichern (kleine iPhones: Knopf evtl. unter der Tastatur) */
+ o.querySelector('#v52Pw1').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();o.querySelector('#v52Pw2').focus();}};
+ o.querySelector('#v52Pw2').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();o.querySelector('#v52PwSave').click();}};
+ o.querySelectorAll('input').forEach(i=>i.addEventListener('focus',()=>setTimeout(()=>i.scrollIntoView({block:'center',behavior:'smooth'}),300)));
  o.querySelector('#v52PwSave').onclick=async()=>{
   const a=o.querySelector('#v52Pw1').value,b=o.querySelector('#v52Pw2').value;
   if(a.length<8)return msg.textContent='Mindestens 8 Zeichen.';if(a!==b)return msg.textContent='Die Passwörter stimmen nicht überein.';
