@@ -1510,6 +1510,9 @@ html,body{overflow-x:clip}
  #accountGate .account-card{padding:16px}
  .modal-bg .modal,.mv30-modalbox{max-height:calc(100dvh - 16px)}
 }
+
+/* V55: Tastatur offen → untere Leiste und Saison-Deko ausblenden (sonst schweben sie über dem Formular) */
+body.v55-kb .bottom-nav,body.v55-kb #mvSaisonCanvas{display:none!important}
 </style>
 <link rel="stylesheet" href="./wochenplan.css?v=2026-11-20-tage2"/>
 </head>
@@ -4976,7 +4979,14 @@ async function v41EditPolierMail(siteId){
   catch(e){v38Toast('Speichern fehlgeschlagen: '+e.message,{kind:'err'});}
 }
 </script><script src="./wochenplan.js?v=2026-11-20-tage"></script>
+<script>
+/* V55: Erkennen, ob die Bildschirmtastatur offen ist (Eingabefeld fokussiert) */
+(function(){const typ=e=>e&&(e.tagName==='TEXTAREA'||e.isContentEditable||(e.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(e.type))||e.tagName==='SELECT');
+ const touch=matchMedia('(pointer:coarse)').matches;if(!touch)return;
+ document.addEventListener('focusin',e=>{if(typ(e.target))document.body.classList.add('v55-kb');});
+ document.addEventListener('focusout',()=>setTimeout(()=>{if(!typ(document.activeElement))document.body.classList.remove('v55-kb');},120));})();
+</script>
 <script src="./v50.js?v=2026-11-22-seite"></script><script src="./v52.js?v=55"></script>
-<script src="./saison.js?v=4" defer></script>
+<script src="./saison.js?v=5" defer></script>
 </body>
 </html>

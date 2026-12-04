@@ -941,6 +941,7 @@
   function init() {
     canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
+    canvas.id = 'mvSaisonCanvas';
     canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:50;image-rendering:pixelated';
     ctx = canvas.getContext('2d');
     if (!ctx) return;
