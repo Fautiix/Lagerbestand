@@ -186,22 +186,44 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
       else el.innerHTML = '<div class="card"><p class="az-empty">Kein Zugriff.</p></div>';
     } catch (e) { el.innerHTML = `<div class="card"><p class="az-empty">Konnte nicht geladen werden: ${esc(e.message)}</p></div>`; }
   }
-  async function renderAzubiList(el) {
+  function mini(data, week) {
+    const short = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], today = iso(new Date());
+    return `<div class="tz-mini">${short.map((n, i) => { const d = data?.days?.[i] || {}; const h = num(d.hours);
+      const dt = new Date(week + 'T12:00:00'); dt.setDate(dt.getDate() + i);
+      const lab = h ? String(h).replace('.', ',') : ({ schule: 'BS', urlaub: 'U', krank: 'K', feiertag: 'F' }[d.kind] || '–');
+      return `<div class="${['tz-miniday', h || ['schule', 'urlaub', 'krank', 'feiertag'].includes(d.kind) ? 'has' : '', iso(dt) === today ? 'today' : '', i > 4 ? 'we' : ''].join(' ')}"><span>${n}</span><b>${lab}</b></div>`; }).join('')}</div>`;
+  }
+  /* V56b: wie beim Stundenzettel – jede Woche wird automatisch eine neue Seite angelegt */
+  async function ensureWeek(week) {
+    if (ROLE.start && monday(ROLE.start) > week) return null;
+    let data = emptyData();
+    const ts = await fromTimesheet(week).catch(() => null); if (ts) data = mergeTs(data, ts, false);
     const u = user();
-    const rows = await supabase('app_azubi_reports?select=week_start,status,updated_at,trainer_note,data&user_id=eq.' + encodeURIComponent(u.user_id) + '&order=week_start.desc&limit=200');
-    const map = new Map((rows || []).map(r => [r.week_start, r]));
-    const cur = monday();
-    let first = ROLE.start ? monday(ROLE.start) : shift(cur, -7);
-    if (first < shift(cur, -7)) first = shift(cur, -7);
-    const weeks = new Set([...map.keys()]);
-    for (let w = cur; w >= first; w = shift(w, -1)) weeks.add(w);
-    const list = [...weeks].filter(w => w <= cur).sort().reverse();
-    const missing = list.filter(w => w < cur && (!map.get(w) || ['entwurf', 'zurueck'].includes(map.get(w).status))).length;
+    await rpc('app_azubi_save', { p_week: week, p_data: { ...data, name: u?.name || '', pnr: u?.personnel_number || '', year: trainingYear(ROLE.start, week) } });
+    return true;
+  }
+  async function renderAzubiList(el) {
+    const u = user(), cur = monday(), prev = shift(cur, -1);
+    const q = () => supabase('app_azubi_reports?select=week_start,status,updated_at,trainer_note,data&user_id=eq.' + encodeURIComponent(u.user_id) + '&order=week_start.desc&limit=300');
+    let rows = await q() || [];
+    if (!rows.some(r => r.week_start === cur)) { try { if (await ensureWeek(cur)) rows = await q() || []; } catch (e) { console.warn('Berichtsheft-Woche anlegen:', e.message); } }
+    const curRow = rows.find(r => r.week_start === cur), old = rows.filter(r => r.week_start !== cur);
+    const prevMissing = !rows.some(r => r.week_start === prev) && !(ROLE.start && monday(ROLE.start) > prev);
+    const open = old.filter(r => ['entwurf', 'zurueck'].includes(r.status)).length;
     const yr = trainingYear(ROLE.start);
-    el.innerHTML = `<div class="card"><div class="az-head"><div><h1>Mein Berichtsheft</h1><p>${yr ? yr + '. Ausbildungsjahr · ' : ''}Ein Ausbildungsnachweis pro Woche</p></div></div>
-      ${missing ? `<div class="az-note">${missing} ${missing === 1 ? 'Woche ist' : 'Wochen sind'} noch nicht abgegeben.</div>` : ''}
-      <div class="az-list">${list.map(w => { const r = map.get(w); const h = r ? total(normData(r.data)) : 0;
-        return `<button type="button" class="az-row" data-week="${w}"><span class="az-grow"><b>KW ${kw(w)} · ${w.slice(0, 4)}</b><small>${esc(range(w))}${r?.status === 'zurueck' && r.trainer_note ? ' · Rückfrage vom Ausbilder' : ''}</small></span>${pill(r?.status)}${h ? `<span class="az-h">${fmt(h)} Std.</span>` : ''}</button>`; }).join('')}</div></div>`;
+    const curData = normData(curRow?.data);
+    el.innerHTML = `<div class="tz-pagehead"><div><h1>Mein Berichtsheft</h1><p>${yr ? yr + '. Ausbildungsjahr · ' : ''}Eine Woche, eine Seite.</p></div></div>
+      ${open ? `<div class="az-note">${open} ${open === 1 ? 'ältere Woche ist' : 'ältere Wochen sind'} noch nicht abgegeben.</div>` : ''}
+      <section class="tz-current" aria-label="Aktuelle Woche">
+       <div class="tz-current-top"><div><span class="tz-eyebrow">Aktuelle Woche</span><h2>KW ${kw(cur)} · ${cur.slice(0, 4)}</h2><span class="tz-sub">${esc(range(cur))}</span></div>
+       <div class="tz-current-hours"><strong>${fmt(total(curData))}</strong><span>Stunden</span>${curRow ? pill(curRow.status) : ''}</div></div>
+       ${mini(curData, cur)}
+       <div class="tz-actions"><button class="btn primary" type="button" data-week="${cur}">Woche öffnen</button>${prevMissing ? `<button class="btn" type="button" data-week="${prev}">KW ${kw(prev)} nachtragen</button>` : ''}</div>
+      </section>
+      <section class="tz-list" aria-label="Vergangene Wochen"><h3>Vergangene Wochen</h3>
+       ${old.length ? old.map(r => `<div class="tz-row"><button type="button" class="tz-rowmain" data-week="${r.week_start}"><span class="tz-rowtxt"><strong>KW ${kw(r.week_start)} · ${r.week_start.slice(0, 4)}</strong><small>${esc(range(r.week_start))}${r.status === 'zurueck' && r.trainer_note ? ' · Rückfrage' : ''}</small></span>${pill(r.status)}<span class="tz-rowhours">${fmt(total(normData(r.data)))} Std.</span>${typeof tzIcon === 'function' ? tzIcon('chev') : '›'}</button></div>`).join('') : '<p class="tz-empty">Hier erscheinen deine früheren Wochen.</p>'}
+      </section>
+      <p class="tz-foot">Jeden Montag wird automatisch eine neue Seite angelegt und mit deinem Stundenzettel vorausgefüllt.</p>`;
     el.querySelectorAll('[data-week]').forEach(b => b.onclick = () => openReport(u.user_id, u.name, b.dataset.week));
   }
   async function renderTrainer(el) {
@@ -240,9 +262,10 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
       const mine = user()?.user_id === owner && ROLE.azubi;
       const editable = mine && (!row || ['entwurf', 'zurueck'].includes(row.status));
       let data = normData(row?.data);
-      if (editable && !row) { const ts = await fromTimesheet(week).catch(() => null); if (ts) data = mergeTs(data, ts, false); }
-      view = { mode: editable ? 'edit' : 'read', week, owner, ownerName, data, row, dirty: false, person };
-      renderReport();
+      let filled = false;
+      if (editable) { const ts = await fromTimesheet(week).catch(() => null); if (ts) { const before = JSON.stringify(data.days); data = mergeTs(data, ts, false); filled = before !== JSON.stringify(data.days); } }
+      view = { mode: editable ? 'edit' : 'read', week, owner, ownerName, data, row, dirty: filled || (editable && !row), person };
+      renderReport(); if (view.dirty) queueSave();
     } catch (e) { el.innerHTML = `<div class="card"><p class="az-empty">Konnte nicht geladen werden: ${esc(e.message)}</p></div>`; }
   }
   function mergeTs(data, ts, overwrite) {
