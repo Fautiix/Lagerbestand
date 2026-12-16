@@ -21,7 +21,7 @@
   const addDays = (w, n) => { const d = new Date(w + 'T12:00:00'); d.setDate(d.getDate() + n); return d; };
   const tmin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
   const date = d => d ? new Date(d).toLocaleDateString('de-DE') : '';
-  let target = null, lastCtx = null;
+  let target = null, lastCtx = null, tab = 'inv', lastPeople = [];
 
   /* ---------- Items ---------- */
   // check(ctx) → { at: Datum|null, have, need }  (at = erhalten am)
@@ -61,6 +61,109 @@
     { id: 'serie52', icon: '👑', name: 'Krone des Unaufhaltsamen', rarity: 'legendary', flavor: '52 Wochen. Kein einziges Mal vergessen. Legenden erzählen davon.', desc: '52 Wochen in Folge den Stundenzettel abgeben.', check: c => streakAt(c, 52) }
   ];
 
+
+  /* ---------- V57b: Lootboxen (Test) ---------- */
+  // Kisten verdient man durch Abgaben; Inhalt ist fest ausgewürfelt (gleiche Kiste = gleicher Inhalt).
+  // Geöffnete Kisten, Splitter und Ausrüstung liegen im Test nur auf diesem Gerät.
+  const LOOT = [
+    { id: 't_fleiss', type: 'Titel', name: 'der Fleißige', icon: '🏷️', rarity: 'common' },
+    { id: 't_kaffee', type: 'Titel', name: 'Kaffeeholer', icon: '☕', rarity: 'common' },
+    { id: 't_kabel', type: 'Titel', name: 'Kabelträger', icon: '🧵', rarity: 'common' },
+    { id: 'p_schnecke', type: 'Begleiter', name: 'Baustellen-Schnecke', icon: '🐌', rarity: 'common' },
+    { id: 'f_holz', type: 'Rahmen', name: 'Holzrahmen', icon: '🟫', rarity: 'common', frame: '#8b5a2b' },
+    { id: 't_schraube', type: 'Titel', name: 'Schraubenkönig', icon: '🔩', rarity: 'uncommon' },
+    { id: 't_luester', type: 'Titel', name: 'Lüsterklemmen-Lord', icon: '🔌', rarity: 'uncommon' },
+    { id: 'p_katze', type: 'Begleiter', name: 'Werkstattkatze', icon: '🐈', rarity: 'uncommon' },
+    { id: 'f_bronze', type: 'Rahmen', name: 'Bronzerahmen', icon: '🥉', rarity: 'uncommon', frame: '#cd7f32' },
+    { id: 't_verteiler', type: 'Titel', name: 'Herr der Verteiler', icon: '⚡', rarity: 'rare' },
+    { id: 't_fluester', type: 'Titel', name: 'Kabelflüsterer', icon: '🪢', rarity: 'rare' },
+    { id: 'p_biber', type: 'Begleiter', name: 'Biber Bob', icon: '🦫', rarity: 'rare' },
+    { id: 'f_silber', type: 'Rahmen', name: 'Silberrahmen', icon: '🥈', rarity: 'rare', frame: '#c0c0c0' },
+    { id: 't_salat', type: 'Titel', name: 'Bezwinger des Kabelsalats', icon: '🥗', rarity: 'epic' },
+    { id: 'p_eule', type: 'Begleiter', name: 'Nachteule', icon: '🦉', rarity: 'epic' },
+    { id: 'f_gold', type: 'Rahmen', name: 'Goldrahmen', icon: '🥇', rarity: 'epic', frame: '#ffd100' },
+    { id: 't_legende', type: 'Titel', name: 'Elektrolegende', icon: '🌩️', rarity: 'legendary' },
+    { id: 'p_drache', type: 'Begleiter', name: 'Mini-Drache Ampere', icon: '🐉', rarity: 'legendary' },
+    { id: 'f_regenbogen', type: 'Rahmen', name: 'Regenbogenrahmen', icon: '🌈', rarity: 'legendary', frame: 'conic-gradient(#ff0040,#ff8000,#ffd100,#1eff00,#0070dd,#a335ee,#ff0040)' }
+  ];
+  const BOX = {
+    holz: { name: 'Holzkiste', icon: '📦', w: { common: 60, uncommon: 28, rare: 10, epic: 1.8, legendary: .2 } },
+    gold: { name: 'Goldene Truhe', icon: '🧰', w: { uncommon: 45, rare: 35, epic: 16, legendary: 4 } },
+    splitter: { name: 'Splitterkiste', icon: '🎁', w: { common: 50, uncommon: 32, rare: 14, epic: 3.5, legendary: .5 } }
+  };
+  const SHARDS = { common: 1, uncommon: 2, rare: 5, epic: 10, legendary: 25 }, CRAFT = 20;
+  const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function roll(uid, box) {
+    const r = rng(hash(uid + '|' + box.id)), w = BOX[box.kind].w;
+    const sum = Object.values(w).reduce((a, b) => a + b, 0); let x = r() * sum, rar = 'common';
+    for (const [k, v] of Object.entries(w)) { if ((x -= v) < 0) { rar = k; break; } }
+    const pool = LOOT.filter(l => l.rarity === rar); return pool[Math.floor(r() * pool.length)];
+  }
+  const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (_) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const st8 = uid => lsGet('mv-loot-' + uid, { opened: [], crafted: 0, spent: 0, eq: {} });
+  function boxes(ctx, uid) {
+    const list = [], subs = ctx.sheets.filter(s => s.submitted_at).sort((a, b) => a.week_start.localeCompare(b.week_start));
+    let run = 0, prev = null;
+    subs.forEach(s => {
+      list.push({ id: 'w' + s.week_start, kind: 'holz', why: 'Stundenzettel KW ' + (typeof tsKw === 'function' ? tsKw(s.week_start) : s.week_start) + ' abgegeben', at: s.submitted_at });
+      run = prev && iso(addDays(prev, 7)) === s.week_start ? run + 1 : 1; prev = s.week_start;
+      if (run % 4 === 0) list.push({ id: 'g' + s.week_start, kind: 'gold', why: run + ' Wochen in Folge abgegeben', at: s.submitted_at });
+    });
+    const state = st8(uid);
+    for (let i = 0; i < state.crafted; i++) list.push({ id: 'c' + i, kind: 'splitter', why: 'Aus ' + CRAFT + ' Splittern gebaut', at: null });
+    return list;
+  }
+  function inventory(ctx, uid) {
+    const state = st8(uid), all = boxes(ctx, uid), owned = new Map(); let shards = 0;
+    all.filter(b => state.opened.includes(b.id)).forEach(b => { const it = roll(uid, b); if (owned.has(it.id)) shards += SHARDS[it.rarity]; else owned.set(it.id, it); });
+    return { state, all, closed: all.filter(b => !state.opened.includes(b.id)), owned, shards: shards - state.spent };
+  }
+  function avatar(uid, inv) {
+    const eq = inv.state.eq, f = LOOT.find(l => l.id === eq.frame), t = LOOT.find(l => l.id === eq.title), pet = LOOT.find(l => l.id === eq.pet);
+    const name = (lastPeople.find(p => p.user_id === uid)?.name) || me()?.name || '';
+    const ini = name.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+    return `<div class="lb-me"><span class="lb-av" style="background:${f ? f.frame : '#3a4a60'}"><b>${esc(ini)}</b></span><div><div class="lb-name">${esc(name)}${t ? ` <span style="color:${RAR[t.rarity].color}">&lt;${esc(t.name)}&gt;</span>` : ''}</div><small class="muted">${pet ? pet.icon + ' ' + esc(pet.name) + ' begleitet dich' : 'Noch kein Begleiter'}</small></div></div>`;
+  }
+  function renderLoot(el, ctx, uid) {
+    const inv = inventory(ctx, uid), own = uid === me()?.user_id;
+    const counts = Object.keys(BOX).map(k => [k, inv.closed.filter(b => b.kind === k).length]).filter(x => x[1]);
+    el.querySelector('#erBody').innerHTML = `${avatar(uid, inv)}
+      <div class="lb-row"><div><b>${inv.closed.length}</b> ungeöffnete ${inv.closed.length === 1 ? 'Kiste' : 'Kisten'} · <b>${inv.shards}</b> 💠 Splitter</div>
+      ${own ? `<button type="button" class="btn small" id="lbCraft"${inv.shards >= CRAFT ? '' : ' disabled'}>🎁 Kiste bauen (${CRAFT} 💠)</button>` : ''}</div>
+      ${inv.closed.length ? `<div class="lb-boxes">${counts.map(([k, n]) => `<button type="button" class="lb-box lb-${k}" data-kind="${k}"${own ? '' : ' disabled'}><span>${BOX[k].icon}</span><b>${BOX[k].name}</b><small>${n}× · ${own ? 'Tippen zum Öffnen' : 'nur der Besitzer kann öffnen'}</small></button>`).join('')}</div>`
+        : '<p class="muted">Keine Kisten mehr. Neue gibt es für jeden abgegebenen Stundenzettel – und alle 4 Wochen in Folge eine Goldene Truhe.</p>'}
+      <h3 style="margin:18px 0 8px">Sammlung ${inv.owned.size} / ${LOOT.length}</h3>
+      ${['Titel', 'Begleiter', 'Rahmen'].map(type => `<div class="lb-type"><small>${type}</small><div class="er-grid">${LOOT.filter(l => l.type === type).map(l => { const has = inv.owned.has(l.id), on = Object.values(inv.state.eq).includes(l.id);
+        return `<button type="button" class="er-slot${has ? ' got' : ''}${on ? ' lb-on' : ''}" style="--rc:${RAR[l.rarity].color}" data-loot="${l.id}" title="${esc(has ? l.name : '???')}">${has ? l.icon : '<span class="er-q">?</span>'}</button>`; }).join('')}</div></div>`).join('')}
+      <div id="erTip"><p class="muted">Tippe auf ein gesammeltes Teil, um es anzulegen.</p></div>
+      <p class="muted" style="font-size:12px;margin-top:12px">Test: Geöffnete Kisten und Ausrüstung werden nur auf diesem Gerät gespeichert. Doppelte Teile werden zu 💠 Splittern.</p>`;
+    el.querySelectorAll('.lb-box').forEach(b => b.onclick = () => openBox(el, ctx, uid, b.dataset.kind));
+    const cr = el.querySelector('#lbCraft'); if (cr) cr.onclick = () => { const s = st8(uid); s.spent += CRAFT; s.crafted += 1; lsSet('mv-loot-' + uid, s); renderLoot(el, ctx, uid); };
+    el.querySelectorAll('[data-loot]').forEach(b => b.onclick = () => {
+      const l = LOOT.find(x => x.id === b.dataset.loot), has = inv.owned.has(l.id), slot = { Titel: 'title', Begleiter: 'pet', Rahmen: 'frame' }[l.type];
+      const tipEl = el.querySelector('#erTip');
+      tipEl.innerHTML = `<div class="er-tip"><div class="n" style="color:${RAR[l.rarity].color}">${has ? esc(l.name) : '???'}</div><div class="w">${l.type}</div><div class="w" style="color:${RAR[l.rarity].color}">${RAR[l.rarity].name}</div>${has ? `<div class="g">Benutzen: ${inv.state.eq[slot] === l.id ? 'Ablegen' : 'Anlegen'}</div>` : '<div class="d">Noch nicht gefunden – vielleicht in der nächsten Kiste.</div>'}</div>`;
+      if (has && own) { const s = st8(uid); s.eq[slot] = s.eq[slot] === l.id ? null : l.id; lsSet('mv-loot-' + uid, s); el.querySelector('.lb-me').outerHTML = avatar(uid, inventory(ctx, uid)); el.querySelectorAll('[data-loot]').forEach(x => x.classList.toggle('lb-on', Object.values(s.eq).includes(x.dataset.loot))); }
+    });
+  }
+  function openBox(el, ctx, uid, kind) {
+    const inv = inventory(ctx, uid), box = inv.closed.find(b => b.kind === kind); if (!box) return;
+    const it = roll(uid, box), dup = inv.owned.has(it.id), r = RAR[it.rarity];
+    const s = st8(uid); s.opened.push(box.id); lsSet('mv-loot-' + uid, s);
+    const ov = document.createElement('div'); ov.className = 'lb-open'; ov.style.setProperty('--rc', r.color);
+    ov.innerHTML = `<div class="lb-stage"><div class="lb-chest">${BOX[kind].icon}</div><div class="lb-why">${esc(box.why)}</div></div>`;
+    document.body.append(ov);
+    try { navigator.vibrate?.([20, 60, 20, 60, 20]); } catch (_) {}
+    setTimeout(() => {
+      ov.querySelector('.lb-stage').innerHTML = `<div class="lb-burst"></div><div class="lb-item">${it.icon}</div><div class="lb-rar" style="color:${r.color}">${r.name} · ${it.type}</div><div class="lb-iname" style="color:${r.color}">[${esc(it.name)}]</div>
+        <div class="lb-dup">${dup ? 'Schon vorhanden → +' + SHARDS[it.rarity] + ' 💠 Splitter' : '✨ Neu in deiner Sammlung!'}</div><button type="button" class="btn primary" style="margin-top:16px">Weiter</button>`;
+      try { navigator.vibrate?.(['epic', 'legendary'].includes(it.rarity) ? [80, 50, 160] : 50); } catch (_) {}
+      ov.querySelector('button').onclick = () => { ov.remove(); renderLoot(el, ctx, uid); };
+    }, 1400);
+  }
+
   /* ---------- Styles ---------- */
   const st = document.createElement('style');
   st.textContent = `
@@ -79,7 +182,22 @@
 .er-loot.on{transform:translateX(-50%) scale(1);opacity:1}
 .er-loot .i{font-size:64px;filter:drop-shadow(0 0 18px var(--rc))}.er-loot .t{font:700 13px/1.2 system-ui;color:#ffd100;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 2px 6px #000}
 .er-loot .n{font:700 20px Georgia,serif;color:var(--rc);text-shadow:0 2px 8px #000}
-.er-sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.er-sel select{min-width:200px;width:auto}`;
+.er-sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.er-sel select{min-width:200px;width:auto}
+.er-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.er-tabs button{border:1px solid #344b68;background:#14263d;color:#c3d6ee;border-radius:99px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer}.er-tabs button.on{background:#a335ee;border-color:#a335ee;color:#fff}
+.lb-me{display:flex;gap:12px;align-items:center;margin:0 0 14px}.lb-av{width:56px;height:56px;border-radius:50%;padding:4px;display:grid;place-items:center;flex:none}.lb-av b{width:100%;height:100%;border-radius:50%;background:#14263d;display:grid;place-items:center;font-size:18px}
+.lb-name{font:700 17px Georgia,serif}.lb-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.lb-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.lb-box{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border-radius:14px;border:2px solid #6b5a1e;background:radial-gradient(circle at 50% 30%,#3b3315,#14100a);color:#ffe9a8;font:inherit;cursor:pointer}
+.lb-box span{font-size:44px;animation:lbBob 2.4s ease-in-out infinite}.lb-box small{color:#c9b57a}.lb-box.lb-gold{border-color:#ffd100;box-shadow:0 0 18px -4px #ffd100}.lb-box.lb-splitter{border-color:#a335ee;background:radial-gradient(circle at 50% 30%,#2e1840,#120a1a);color:#e0b8ff}
+.lb-type{margin:0 0 10px}.lb-type>small{display:block;color:#9daec5;font-weight:700;margin:0 0 6px}.er-slot.lb-on{outline:3px solid #ffd100;outline-offset:2px}
+.lb-open{position:fixed;inset:0;z-index:9500;background:radial-gradient(circle at 50% 40%,rgba(30,20,50,.9),rgba(0,0,0,.94));display:grid;place-items:center;text-align:center;padding:20px}
+.lb-stage{position:relative;display:flex;flex-direction:column;align-items:center}.lb-chest{font-size:110px;animation:lbShake .18s linear infinite;filter:drop-shadow(0 0 30px #ffd10088)}.lb-why{color:#c9b57a;margin-top:8px}
+.lb-burst{position:absolute;top:-40px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,var(--rc) 0%,transparent 65%);opacity:.55;animation:lbBurst 1.2s ease-out both}
+.lb-item{position:relative;font-size:110px;animation:lbPop .6s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 0 26px var(--rc))}.lb-rar{font:700 13px system-ui;letter-spacing:.12em;text-transform:uppercase;margin-top:6px}
+.lb-iname{font:700 24px Georgia,serif;text-shadow:0 2px 10px #000}.lb-dup{color:#c3d6ee;margin-top:8px}
+@keyframes lbShake{0%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.04)}100%{transform:rotate(-6deg)}}
+@keyframes lbBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes lbPop{0%{transform:scale(.2) rotate(-20deg);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes lbBurst{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.4);opacity:.35}}`;
   document.head.append(st);
 
   /* ---------- Daten ---------- */
@@ -112,19 +230,23 @@
     el.innerHTML = '<div class="card"><p class="muted">Lade Inventar …</p></div>';
     let people = [];
     try { people = await supabase('app_user_profiles?select=user_id,name&is_active=eq.true&order=name.asc'); } catch (_) {}
+    lastPeople = people || [];
     const ctx = await load(uid); lastCtx = ctx;
     const items = evaluate(ctx), got = items.filter(i => i.got).length;
     const own = uid === me()?.user_id;
     el.innerHTML = `<div class="card"><div class="er-head"><div><h1>🎒 Inventar <span class="er-badge">TESTBEREICH</span></h1>
       <p>Einzigartige Items für Stundenzettel, Berichte &amp; Co. – nur du als Admin siehst das.</p></div></div>
       <div class="er-sel"><label for="erWho" class="muted">Ansehen als</label><select id="erWho">${(people.length ? people : [{ user_id: uid, name: me()?.name }]).map(p => `<option value="${p.user_id}"${p.user_id === uid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-      ${own ? '<button type="button" class="btn small" id="erReset">Beute-Animation erneut zeigen</button>' : ''}</div>
-      <div><b>${got} / ${items.length}</b> Items gesammelt</div><div class="er-bar"><i style="width:${Math.round(got / items.length * 100)}%"></i></div>
+      ${own && tab === 'inv' ? '<button type="button" class="btn small" id="erReset">Beute-Animation erneut zeigen</button>' : ''}</div>
+      <div class="er-tabs"><button type="button" data-tab="inv" class="${tab === 'inv' ? 'on' : ''}">🏆 Erfolge</button><button type="button" data-tab="loot" class="${tab === 'loot' ? 'on' : ''}">📦 Lootboxen</button></div>
+      <div id="erBody"><div><b>${got} / ${items.length}</b> Items gesammelt</div><div class="er-bar"><i style="width:${Math.round(got / items.length * 100)}%"></i></div>
       <div class="er-grid">${items.map((it, i) => `<button type="button" class="er-slot${it.got ? ' got' : ''}" style="--rc:${RAR[it.rarity].color}" data-i="${i}" aria-label="${esc(it.secret && !it.got ? 'Geheimes Item' : it.name)}">${it.secret && !it.got ? '<span class="er-q">?</span>' : it.icon}${!it.got && it.need > 1 ? `<small>${it.have}/${it.need}</small>` : ''}</button>`).join('')}</div>
       <div id="erTip">${tip(items.find(i => i.got) || items[0])}</div>
-      <p class="muted" style="margin-top:14px;font-size:12px">Hinweis: Wird aus vorhandenen Daten berechnet, deshalb gibt es auch rückwirkend Items. Bei anderen Mitarbeitern zählen nur abgegebene Stundenzettel.</p></div>`;
-    el.querySelectorAll('.er-slot').forEach(b => b.onclick = () => { document.getElementById('erTip').innerHTML = tip(items[+b.dataset.i]); });
+      <p class="muted" style="margin-top:14px;font-size:12px">Hinweis: Wird aus vorhandenen Daten berechnet, deshalb gibt es auch rückwirkend Items. Bei anderen Mitarbeitern zählen nur abgegebene Stundenzettel.</p></div></div>`;
+    el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
     el.querySelector('#erWho').onchange = e => { target = e.target.value; render(); };
+    if (tab === 'loot') { renderLoot(el, ctx, uid); return; }
+    el.querySelectorAll('.er-slot').forEach(b => b.onclick = () => { document.getElementById('erTip').innerHTML = tip(items[+b.dataset.i]); });
     const rs = el.querySelector('#erReset'); if (rs) rs.onclick = () => { try { localStorage.removeItem('mv-erfolge-seen-' + uid); } catch (_) {} loot(items, uid); };
     if (own) loot(items, uid);
   }
