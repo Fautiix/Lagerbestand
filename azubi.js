@@ -141,7 +141,7 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
         if (tab === 'berichtsheft') { view = { mode: 'list', week: null, owner: null, ownerName: '', data: null, row: null, dirty: false }; render(); }
         return r;
       };
-      w.__az = true; window.navigateApp = w;
+      w.__az = true; w.__er = nav.__er; window.navigateApp = w;
     }
     if (typeof window.openMontagebericht === 'function' && !window.openMontagebericht.__az) {
       const open = window.openMontagebericht;
