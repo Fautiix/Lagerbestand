@@ -47,6 +47,7 @@
     return e;
   }
   const total = d => d.days.reduce((s, x) => s + num(x.hours), 0);
+  const written = d => d.days.filter((x, i) => i < 5 && (x.text.trim() || !['betrieb', 'schule'].includes(x.kind))).length;
 
   /* ---------- Styles ---------- */
   const st = document.createElement('style');
@@ -152,6 +153,19 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
     }
   }
   window.azIsAzubi = () => ROLE.azubi;
+  /* V56c: Azubi hat immer nur die Tätigkeit „Ausbildung“ – neuer Stundenzettel kommt fertig ausgefüllt */
+  window.azFillTimesheet = function (data) {
+    if (!ROLE.azubi || !data || !Array.isArray(data.days)) return false;
+    const empty = data.days.every(d => !d.from && !d.to && (d.entries || []).every(e => !String(e.work || '').trim() && !String(e.hours || '').trim() && !e.siteId && !e.templateId));
+    if (!empty) return false;
+    const base = typeof tsNewEntry === 'function' ? tsNewEntry() : {};
+    data.days.forEach((d, i) => {
+      if (i > 4) return;
+      d.from = '07:00'; d.to = i === 4 ? '13:15' : '16:15';
+      d.entries = [{ ...base, kind: 'custom', work: 'Ausbildung', hours: i === 4 ? '6' : '8.5' }];
+    });
+    return true;
+  };
 
   /* ---------- Daten ---------- */
   async function fetchReport(owner, week) {
@@ -166,10 +180,7 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
     return days.map(d => {
       const st = d?.status;
       const kind = st === 'krank' ? 'krank' : st === 'urlaub' ? 'urlaub' : st === 'feiertag' ? 'feiertag' : null;
-      const ents = (d?.entries || []).filter(e => String(e.work || '').trim() || num(e.hours));
-      const text = ents.map(e => String(e.work || '').trim()).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('\n');
-      const hours = ents.reduce((s, e) => s + num(e.hours), 0);
-      return { kind: kind || (ents.length ? 'betrieb' : null), text, hours: hours ? String(hours) : '' };
+      return { kind, text: '', hours: '' };
     });
   }
 
@@ -188,9 +199,9 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
   }
   function mini(data, week) {
     const short = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], today = iso(new Date());
-    return `<div class="tz-mini">${short.map((n, i) => { const d = data?.days?.[i] || {}; const h = num(d.hours);
+    return `<div class="tz-mini">${short.map((n, i) => { const d = data?.days?.[i] || {}; const h = String(d.text || '').trim() ? 1 : 0;
       const dt = new Date(week + 'T12:00:00'); dt.setDate(dt.getDate() + i);
-      const lab = h ? String(h).replace('.', ',') : ({ schule: 'BS', urlaub: 'U', krank: 'K', feiertag: 'F' }[d.kind] || '–');
+      const lab = ({ schule: 'BS', urlaub: 'U', krank: 'K', feiertag: 'F' }[d.kind]) || (h ? '✓' : '–');
       return `<div class="${['tz-miniday', h || ['schule', 'urlaub', 'krank', 'feiertag'].includes(d.kind) ? 'has' : '', iso(dt) === today ? 'today' : '', i > 4 ? 'we' : ''].join(' ')}"><span>${n}</span><b>${lab}</b></div>`; }).join('')}</div>`;
   }
   /* V56b: wie beim Stundenzettel – jede Woche wird automatisch eine neue Seite angelegt */
@@ -216,12 +227,12 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
       ${open ? `<div class="az-note">${open} ${open === 1 ? 'ältere Woche ist' : 'ältere Wochen sind'} noch nicht abgegeben.</div>` : ''}
       <section class="tz-current" aria-label="Aktuelle Woche">
        <div class="tz-current-top"><div><span class="tz-eyebrow">Aktuelle Woche</span><h2>KW ${kw(cur)} · ${cur.slice(0, 4)}</h2><span class="tz-sub">${esc(range(cur))}</span></div>
-       <div class="tz-current-hours"><strong>${fmt(total(curData))}</strong><span>Stunden</span>${curRow ? pill(curRow.status) : ''}</div></div>
+       <div class="tz-current-hours"><strong>${written(curData)}/5</strong><span>Tage</span>${curRow ? pill(curRow.status) : ''}</div></div>
        ${mini(curData, cur)}
        <div class="tz-actions"><button class="btn primary" type="button" data-week="${cur}">Woche öffnen</button>${prevMissing ? `<button class="btn" type="button" data-week="${prev}">KW ${kw(prev)} nachtragen</button>` : ''}</div>
       </section>
       <section class="tz-list" aria-label="Vergangene Wochen"><h3>Vergangene Wochen</h3>
-       ${old.length ? old.map(r => `<div class="tz-row"><button type="button" class="tz-rowmain" data-week="${r.week_start}"><span class="tz-rowtxt"><strong>KW ${kw(r.week_start)} · ${r.week_start.slice(0, 4)}</strong><small>${esc(range(r.week_start))}${r.status === 'zurueck' && r.trainer_note ? ' · Rückfrage' : ''}</small></span>${pill(r.status)}<span class="tz-rowhours">${fmt(total(normData(r.data)))} Std.</span>${typeof tzIcon === 'function' ? tzIcon('chev') : '›'}</button></div>`).join('') : '<p class="tz-empty">Hier erscheinen deine früheren Wochen.</p>'}
+       ${old.length ? old.map(r => `<div class="tz-row"><button type="button" class="tz-rowmain" data-week="${r.week_start}"><span class="tz-rowtxt"><strong>KW ${kw(r.week_start)} · ${r.week_start.slice(0, 4)}</strong><small>${esc(range(r.week_start))}${r.status === 'zurueck' && r.trainer_note ? ' · Rückfrage' : ''}</small></span>${pill(r.status)}<span class="tz-rowhours">${written(normData(r.data))}/5 Tage</span>${typeof tzIcon === 'function' ? tzIcon('chev') : '›'}</button></div>`).join('') : '<p class="tz-empty">Hier erscheinen deine früheren Wochen.</p>'}
       </section>
       <p class="tz-foot">Jeden Montag wird automatisch eine neue Seite angelegt und mit deinem Stundenzettel vorausgefüllt.</p>`;
     el.querySelectorAll('[data-week]').forEach(b => b.onclick = () => openReport(u.user_id, u.name, b.dataset.week));
@@ -250,7 +261,7 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
     el.innerHTML = '<div class="card"><p class="az-empty">Lade …</p></div>';
     const rows = await supabase('app_azubi_reports?select=week_start,status,submitted_at,data&user_id=eq.' + encodeURIComponent(p.user_id) + '&status=neq.entwurf&order=week_start.desc&limit=200') || [];
     el.innerHTML = `<div class="card"><div class="az-head"><div><h1>${esc(p.name)}</h1><p>${p.training_start ? trainingYear(p.training_start) + '. Ausbildungsjahr · ' : ''}Abgegebene Berichtshefte</p></div><button type="button" class="btn" data-back>‹ Zurück</button></div>
-      ${rows.length ? `<div class="az-list">${rows.map(r => `<button type="button" class="az-row" data-week="${r.week_start}"><span class="az-grow"><b>KW ${kw(r.week_start)} · ${r.week_start.slice(0, 4)}</b><small>${esc(range(r.week_start))}</small></span>${pill(r.status)}<span class="az-h">${fmt(total(normData(r.data)))} Std.</span></button>`).join('')}</div>` : '<p class="az-empty">Noch nichts abgegeben.</p>'}</div>`;
+      ${rows.length ? `<div class="az-list">${rows.map(r => `<button type="button" class="az-row" data-week="${r.week_start}"><span class="az-grow"><b>KW ${kw(r.week_start)} · ${r.week_start.slice(0, 4)}</b><small>${esc(range(r.week_start))}</small></span>${pill(r.status)}</button>`).join('')}</div>` : '<p class="az-empty">Noch nichts abgegeben.</p>'}</div>`;
     el.querySelector('[data-back]').onclick = () => { trainerTab = 'azubis'; render(); };
     el.querySelectorAll('[data-week]').forEach(b => b.onclick = () => openReport(p.user_id, p.name, b.dataset.week, p));
   }
@@ -270,10 +281,9 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
   }
   function mergeTs(data, ts, overwrite) {
     data.days = data.days.map((d, i) => {
-      const t = ts[i]; if (!t) return d;
-      const empty = !d.text.trim() && !num(d.hours);
-      if (!overwrite && !empty) return d;
-      return { kind: t.kind || d.kind, text: t.text || (overwrite ? '' : d.text), hours: t.hours || (overwrite ? '' : d.hours) };
+      const t = ts[i]; if (!t || !t.kind) return d;
+      if (!overwrite && d.text.trim()) return d;
+      return { ...d, kind: t.kind };
     });
     return data;
   }
@@ -288,31 +298,30 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
     const edit = view.mode === 'edit';
     const mine = user()?.user_id === view.owner;
     const yr = trainingYear(mine ? ROLE.start : view.person?.training_start, week);
-    const showDay = (d, i) => i < 5 || d.text.trim() || num(d.hours) || d.kind !== 'frei';
+    const showDay = (d, i) => i < 5 || d.text.trim() || d.kind !== 'frei';
     let note = '';
     if (row?.status === 'zurueck' && row.trainer_note) note = `<div class="az-note"><b>Rückfrage von ${esc(row.trainer_name || 'Ausbilder')}:</b><br>${esc(row.trainer_note)}</div>`;
     else if (row?.status === 'unterschrieben') note = `<div class="az-note ok">✓ Unterschrieben von ${esc(row.trainer_name || 'Ausbilder')} am ${new Date(row.signed_at).toLocaleDateString('de-DE')}${row.trainer_note ? '<br>' + esc(row.trainer_note) : ''}</div>`;
     else if (row?.status === 'abgegeben') note = `<div class="az-note ok" style="background:#3b3315;border-color:#6b5a1e;color:#ffe9a8">Abgegeben am ${new Date(row.submitted_at).toLocaleDateString('de-DE')} – wartet auf den Ausbilder.</div>`;
     const daysHtml = data.days.map((d, i) => {
       if (!edit && !showDay(d, i)) return '';
-      if (!edit) return `<div class="az-day"><h3>${DAYS[i]} <small>${dayDate(week, i)} · ${esc(KINDS[d.kind])}${num(d.hours) ? ' · ' + fmt(num(d.hours)) + ' Std.' : ''}</small></h3><p>${esc(d.text) || '<span class="az-empty">–</span>'}</p></div>`;
+      if (!edit) return `<div class="az-day"><h3>${DAYS[i]} <small>${dayDate(week, i)} · ${esc(KINDS[d.kind])}</small></h3><p>${esc(d.text) || '<span class="az-empty">–</span>'}</p></div>`;
       return `<div class="az-day"${i >= 5 && !showDay(d, i) ? ' data-weekend hidden' : ''}><h3>${DAYS[i]} <small>${dayDate(week, i)}</small></h3>
-        <div class="az-grid"><div><label>Art</label><select data-d="${i}" data-f="kind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}"${d.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div><label>Stunden</label><select data-d="${i}" data-f="hours">${hourOpts(d.hours)}</select></div></div>
-        <label style="display:block;font-size:12px;font-weight:600;color:#9daec5;margin:8px 0 4px">${d.kind === 'schule' ? 'Fächer / Themen in der Schule' : 'Was hast du gemacht?'}</label><textarea data-d="${i}" data-f="text" placeholder="z. B. Leitungen verlegt, Verteiler angeschlossen …">${esc(d.text)}</textarea></div>`;
+        <div><label style="display:block;font-size:12px;font-weight:600;color:#9daec5;margin:0 0 4px">Art</label><select data-d="${i}" data-f="kind" style="width:100%">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}"${d.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <label style="display:block;font-size:12px;font-weight:600;color:#9daec5;margin:8px 0 4px">${d.kind === 'schule' ? 'Fächer / Themen in der Schule' : 'Was hast du gemacht?'}</label><textarea data-d="${i}" data-f="text" placeholder="z. B. Leitungen verlegt, Steckdosen gesetzt, Verteiler mit angeschlossen …">${esc(d.text)}</textarea></div>`;
     }).join('');
     const block = (k, label, ph) => edit
       ? `<div class="az-block"><label>${label}</label><textarea data-f="${k}" placeholder="${ph}">${esc(data[k])}</textarea></div>`
       : `<div class="az-block"><label>${label}</label><div class="az-day"><p>${esc(data[k]) || '<span class="az-empty">–</span>'}</p></div></div>`;
     const sigs = !edit ? `<div class="az-sigs"><div><small>Azubi</small>${row?.azubi_signature ? `<img src="${esc(row.azubi_signature)}" alt="Unterschrift Azubi">` : '–'}</div><div><small>Ausbilder${row?.trainer_name ? ' · ' + esc(row.trainer_name) : ''}</small>${row?.trainer_signature ? `<img src="${esc(row.trainer_signature)}" alt="Unterschrift Ausbilder">` : '–'}</div></div>` : '';
     let actions = '';
-    if (edit) actions = `<button type="button" class="btn" data-a="ts">⟳ Aus Stundenzettel übernehmen</button><button type="button" class="btn" data-a="weekend">Wochenende anzeigen</button><button type="button" class="btn" data-a="save">Speichern</button><button type="button" class="btn primary" data-a="submit">✍ Unterschreiben &amp; abgeben</button>`;
+    if (edit) actions = `<button type="button" class="btn" data-a="weekend">Wochenende anzeigen</button><button type="button" class="btn" data-a="save">Speichern</button><button type="button" class="btn primary" data-a="submit">✍ Unterschreiben &amp; abgeben</button>`;
     else {
       if (canReview() && !mine && row?.status === 'abgegeben') actions += '<button type="button" class="btn primary" data-a="sign">✍ Unterschreiben</button>';
       if (canReview() && !mine && ['abgegeben', 'unterschrieben'].includes(row?.status)) actions += '<button type="button" class="btn" data-a="return">↩ Zurückgeben</button>';
       if (row && row.status !== 'entwurf') actions += '<button type="button" class="btn" data-a="pdf">🖨 PDF</button>';
     }
-    el.innerHTML = `<div class="card ${edit ? '' : 'az-read'}"><div class="az-head"><div><h1>${mine ? 'Berichtsheft' : esc(view.ownerName || 'Berichtsheft')} · KW ${kw(week)}</h1><p>${esc(range(week))}${yr ? ' · ' + yr + '. Ausbildungsjahr' : ''} · <span class="az-sum" id="azSum">${fmt(total(data))} Std.</span></p></div><button type="button" class="btn" data-a="back">‹ Übersicht</button></div>
+    el.innerHTML = `<div class="card ${edit ? '' : 'az-read'}"><div class="az-head"><div><h1>${mine ? 'Berichtsheft' : esc(view.ownerName || 'Berichtsheft')} · KW ${kw(week)}</h1><p>${esc(range(week))}${yr ? ' · ' + yr + '. Ausbildungsjahr' : ''}</p></div><button type="button" class="btn" data-a="back">‹ Übersicht</button></div>
       ${note}${daysHtml}
       ${block('unterweisung', 'Unterweisungen, betrieblicher Unterricht, Schulungen', 'z. B. Sicherheitsunterweisung, Messgeräte-Schulung …')}
       ${block('schule', 'Themen des Berufsschulunterrichts', 'z. B. Lernfeld 5: Energieversorgung …')}
@@ -322,7 +331,7 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
       x.addEventListener(ev, () => {
         const i = x.dataset.d, f = x.dataset.f;
         if (i != null) view.data.days[+i][f] = x.value; else view.data[f] = x.value;
-        view.dirty = true; const s = document.getElementById('azSum'); if (s) s.textContent = fmt(total(view.data)) + ' Std.';
+        view.dirty = true;
         if (f === 'kind') renderReport(); queueSave();
       });
     });
@@ -421,17 +430,16 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
       text(`Name: ${data.name || view.ownerName || ''}${data.pnr ? '   ·   Pers.-Nr. ' + data.pnr : ''}`, M, 10); y -= 14;
       text(`Ausbildungswoche: KW ${kw(week)} · ${range(week)}${yr ? '   ·   ' + yr + '. Ausbildungsjahr' : ''}`, M, 10); y -= 20;
       page.drawLine({ start: { x: M, y: y + 8 }, end: { x: W - M, y: y + 8 }, thickness: .8, color: line });
-      text('Tag', M, 9, fb, grey); text('Art', M + 95, 9, fb, grey); text('Tätigkeiten / Themen', M + 175, 9, fb, grey); text('Std.', W - M - 30, 9, fb, grey); y -= 14;
+      text('Tag', M, 9, fb, grey); text('Art', M + 95, 9, fb, grey); text('Was wurde gemacht / Themen', M + 175, 9, fb, grey); y -= 14;
       data.days.forEach((d, i) => {
-        if (i >= 5 && !d.text.trim() && !num(d.hours) && d.kind === 'frei') return;
-        const lines = wrap(d.text || '–', f, 9.5, W - M - 175 - M - 40);
+        if (i >= 5 && !d.text.trim() && d.kind === 'frei') return;
+        const lines = wrap(d.text || '–', f, 9.5, W - M - 175 - M);
         const h = Math.max(1, lines.length) * 12 + 8; need(h);
         text(`${DAYS[i]} ${dayDate(week, i)}`, M, 9.5, fb); text(KINDS[d.kind] || '', M + 95, 9.5);
-        if (num(d.hours)) text(fmt(num(d.hours)), W - M - 30, 9.5);
         lines.forEach((l, k) => page.drawText(l, { x: M + 175, y: y - k * 12, size: 9.5, font: f }));
         y -= h; page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: .5, color: line });
       });
-      need(16); text(`Summe: ${fmt(total(data))} Std.`, W - M - 110, 10, fb); y -= 24;
+      y -= 14;
       [['Unterweisungen, betrieblicher Unterricht, Schulungen', data.unterweisung], ['Themen des Berufsschulunterrichts', data.schule]].forEach(([lab, v]) => {
         const lines = wrap(v || '–', f, 9.5, W - 2 * M); need(lines.length * 12 + 24);
         text(lab, M, 10, fb); y -= 14; lines.forEach(l => { page.drawText(l, { x: M, y, size: 9.5, font: f }); y -= 12; }); y -= 10;

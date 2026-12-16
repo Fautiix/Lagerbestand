@@ -2774,6 +2774,8 @@ async function openTimesheet(week){
  }catch(e){tsRemoteAvailable=false;try{const raw=localStorage.getItem(tsKey());if(raw)tsData=JSON.parse(raw)}catch(_){} }
  if(!Array.isArray(tsData.days)||tsData.days.length!==7)tsData=tsBlank();
  tsData.days.forEach(d=>{if(!Array.isArray(d.entries)||!d.entries.length)d.entries=[tsNewEntry()];d.entries=d.entries.map(e=>({...tsNewEntry(),...e}));});
+ /* V56c: Azubi – leerer Stundenzettel wird mit „Ausbildung“ und Soll-Stunden vorausgefüllt */
+ if((!tsOwnerId||tsOwnerId===currentUserProfile.user_id)&&typeof azFillTimesheet==='function'&&azFillTimesheet(tsData)){try{setTimeout(()=>{try{tsQueueSave();}catch(_){}},800);}catch(_){}}
  // V35: Historischen Namen nicht überschreiben. Name/Personalnummer setzt der Server aus dem Admin-Profil.
  tsData.employee=tsData.employee||tsOwnerName||currentUserProfile.name;
  if(!tsData.persNr&&!tsOwnerId)tsData.persNr=currentUserProfile.personnel_number||'';
@@ -4997,6 +4999,6 @@ async function v41EditPolierMail(siteId){
  document.addEventListener('focusout',()=>setTimeout(()=>{if(!typ(document.activeElement))document.body.classList.remove('v55-kb');},120));})();
 </script>
 <script src="./v50.js?v=2026-11-22-seite"></script><script src="./v52.js?v=56"></script>
-<script src="./saison.js?v=5" defer></script><script src="./azubi.js?v=2" defer></script>
+<script src="./saison.js?v=5" defer></script><script src="./azubi.js?v=3" defer></script>
 </body>
 </html>
