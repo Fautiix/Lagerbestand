@@ -234,11 +234,11 @@
     const ctx = await load(uid); lastCtx = ctx;
     const items = evaluate(ctx), got = items.filter(i => i.got).length;
     const own = uid === me()?.user_id;
-    el.innerHTML = `<div class="card"><div class="er-head"><div><h1>🎒 Inventar <span class="er-badge">TESTBEREICH</span></h1>
-      <p>Einzigartige Items für Stundenzettel, Berichte &amp; Co. – nur du als Admin siehst das.</p></div></div>
+    el.innerHTML = `<div class="card"><div class="er-head"><div><h1>🎮 Spielwiese <span class="er-badge">TESTBEREICH</span></h1>
+      <p>Erfolge, Lootboxen, Voltlinge &amp; Sammelkarten – nur du als Admin siehst das.</p></div></div>
       <div class="er-sel"><label for="erWho" class="muted">Ansehen als</label><select id="erWho">${(people.length ? people : [{ user_id: uid, name: me()?.name }]).map(p => `<option value="${p.user_id}"${p.user_id === uid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       ${own && tab === 'inv' ? '<button type="button" class="btn small" id="erReset">Beute-Animation erneut zeigen</button>' : ''}</div>
-      <div class="er-tabs"><button type="button" data-tab="inv" class="${tab === 'inv' ? 'on' : ''}">🏆 Erfolge</button><button type="button" data-tab="loot" class="${tab === 'loot' ? 'on' : ''}">📦 Lootboxen</button></div>
+      <div class="er-tabs">${[['inv', '🏆 Erfolge'], ['loot', '📦 Lootboxen'], ...(window.mvFunTabs || []).map(t => [t.id, t.label])].map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div id="erBody"><div><b>${got} / ${items.length}</b> Items gesammelt</div><div class="er-bar"><i style="width:${Math.round(got / items.length * 100)}%"></i></div>
       <div class="er-grid">${items.map((it, i) => `<button type="button" class="er-slot${it.got ? ' got' : ''}" style="--rc:${RAR[it.rarity].color}" data-i="${i}" aria-label="${esc(it.secret && !it.got ? 'Geheimes Item' : it.name)}">${it.secret && !it.got ? '<span class="er-q">?</span>' : it.icon}${!it.got && it.need > 1 ? `<small>${it.have}/${it.need}</small>` : ''}</button>`).join('')}</div>
       <div id="erTip">${tip(items.find(i => i.got) || items[0])}</div>
@@ -246,6 +246,8 @@
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
     el.querySelector('#erWho').onchange = e => { target = e.target.value; render(); };
     if (tab === 'loot') { renderLoot(el, ctx, uid); return; }
+    const ext = (window.mvFunTabs || []).find(t => t.id === tab);
+    if (ext) { ext.render(el.querySelector('#erBody'), { ctx, uid, own, got: items.filter(i => i.got).length }); return; }
     el.querySelectorAll('.er-slot').forEach(b => b.onclick = () => { document.getElementById('erTip').innerHTML = tip(items[+b.dataset.i]); });
     const rs = el.querySelector('#erReset'); if (rs) rs.onclick = () => { try { localStorage.removeItem('mv-erfolge-seen-' + uid); } catch (_) {} loot(items, uid); };
     if (own) loot(items, uid);
