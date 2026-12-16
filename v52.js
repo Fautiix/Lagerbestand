@@ -719,7 +719,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   if(document.querySelector('.v53-quick')){close();return;}
   const bg=document.createElement('div');bg.className='v53-quick-bg';bg.onclick=close;
   const m=document.createElement('div');m.className='v53-quick';m.setAttribute('role','menu');
-  const items=[['🕒','Stundenzettel',()=>navigateApp('stundenzettel')],['📄','Montagebericht',()=>openMontagebericht()],['📝','Notiz',()=>{navigateApp('notizen');setTimeout(()=>{try{openNoteModal();}catch(_){}},300);}]];
+  const items=[['🕒','Stundenzettel',()=>navigateApp('stundenzettel')],...(typeof azIsAzubi==='function'&&azIsAzubi()?[['🎓','Berichtsheft',()=>navigateApp('berichtsheft')]]:[['📄','Montagebericht',()=>openMontagebericht()]]),['📝','Notiz',()=>{navigateApp('notizen');setTimeout(()=>{try{openNoteModal();}catch(_){}},300);}]];
   items.forEach(([i,l,f])=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.innerHTML=`<span style="font-size:20px">${i}</span><span>${l}</span>`;b.onclick=()=>{close();f();};m.append(b);});
   document.body.append(bg,m);
  }

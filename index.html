@@ -2477,7 +2477,7 @@ async function loadEmployeeAccounts(){
  const list=document.getElementById('accountList');list.textContent='Lade Accounts …';
  try{
   let profiles;try{profiles=await rpc('app_v52_last_seen',{});}catch(_){profiles=await supabase('app_user_profiles?select=user_id,name,email,is_active&order=name.asc');}
-  list.innerHTML=profiles.map(p=>`<div class="account-list-row"><div><strong>${escapeHtml(p.name)}</strong><br><span class="muted">${p.personnel_number?'Pers.-Nr. '+escapeHtml(p.personnel_number):'⚠ keine Personalnummer'} · ${p.is_active?'Aktiv':'Deaktiviert'}${p.must_change_password?' · wartet auf eigenes Passwort':''}</span><br><span class="muted">${v52SeenText(p)}</span></div><div class="account-row-actions"><button type="button" class="btn small" onclick="renameEmployeeAccount('${p.user_id}')">✎ Name</button><button type="button" class="btn small" onclick="v52SetStartcode('${p.user_id}')">🔑 Startcode</button><button type="button" class="btn small" onclick="editPersonnelNumber('${p.user_id}')">Personalnr.</button><button type="button" class="btn small" onclick="toggleMeister('${p.user_id}')">E-Meister</button>${p.is_active&&p.user_id!==currentUserProfile?.user_id?`<button type="button" class="btn small" onclick="deactivateEmployeeAccount('${p.user_id}')">Sperren</button>`:''}</div></div>`).join('') || '<p>Noch keine Accounts vorhanden.</p>';
+  list.innerHTML=profiles.map(p=>`<div class="account-list-row"><div><strong>${escapeHtml(p.name)}</strong><br><span class="muted">${p.personnel_number?'Pers.-Nr. '+escapeHtml(p.personnel_number):'⚠ keine Personalnummer'} · ${p.is_active?'Aktiv':'Deaktiviert'}${p.must_change_password?' · wartet auf eigenes Passwort':''}</span><br><span class="muted">${v52SeenText(p)}</span></div><div class="account-row-actions"><button type="button" class="btn small" onclick="renameEmployeeAccount('${p.user_id}')">✎ Name</button><button type="button" class="btn small" onclick="v52SetStartcode('${p.user_id}')">🔑 Startcode</button><button type="button" class="btn small" onclick="editPersonnelNumber('${p.user_id}')">Personalnr.</button><button type="button" class="btn small" onclick="toggleMeister('${p.user_id}')">E-Meister</button><button type="button" class="btn small" onclick="azSetRole('${p.user_id}')">🎓 Ausbildung</button>${p.is_active&&p.user_id!==currentUserProfile?.user_id?`<button type="button" class="btn small" onclick="deactivateEmployeeAccount('${p.user_id}')">Sperren</button>`:''}</div></div>`).join('') || '<p>Noch keine Accounts vorhanden.</p>';
  }catch(e){list.textContent='Accountliste nicht verfügbar: '+e.message;}
 }
 async function renameEmployeeAccount(userId){
@@ -4996,7 +4996,7 @@ async function v41EditPolierMail(siteId){
  document.addEventListener('focusin',e=>{if(typ(e.target))document.body.classList.add('v55-kb');});
  document.addEventListener('focusout',()=>setTimeout(()=>{if(!typ(document.activeElement))document.body.classList.remove('v55-kb');},120));})();
 </script>
-<script src="./v50.js?v=2026-11-22-seite"></script><script src="./v52.js?v=55"></script>
-<script src="./saison.js?v=5" defer></script>
+<script src="./v50.js?v=2026-11-22-seite"></script><script src="./v52.js?v=56"></script>
+<script src="./saison.js?v=5" defer></script><script src="./azubi.js?v=1" defer></script>
 </body>
 </html>
