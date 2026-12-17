@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lagerbestand-v20261216-151';
+const CACHE_NAME = 'lagerbestand-v20261217-153';
 
 const APP_FILES = [
   './manifest.json',
@@ -11,8 +11,9 @@ const APP_FILES = [
   './v52.js?v=56',
   './saison.js?v=5',
   './azubi.js?v=4',
-  './erfolge.js?v=3',
-  './spass.js?v=2',
+  './pixel.js?v=2',
+  './erfolge.js?v=5',
+  './spielwiese.js?v=2',
   './montagebericht.html?v=2026-11-29-v53c'
 ];
 

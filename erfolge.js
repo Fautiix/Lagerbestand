@@ -23,6 +23,17 @@
   const date = d => d ? new Date(d).toLocaleDateString('de-DE') : '';
   let target = null, lastCtx = null, tab = 'inv', lastPeople = [];
 
+
+  /* V59: Pixel-Grafiken statt Emojis (pixel.js) */
+  const PXMAP = { schluessel: 'schluessel', stempel: 'stempelkarte', blau: 'blauerzettel', notiz: 'notizblock', puenktlich: 'wecker', serie4: 'medaille_bronze', frueh: 'sonnenaufgang', wochenende: 'schild', serie12: 'medaille_silber', schreiber: 'feder', marathon: 'stiefel', nacht: 'laterne', baustellen: 'karte', serie26: 'medaille_gold', weihnacht: 'muetze', serie52: 'krone', p_schnecke: 'schnecke', p_katze: 'katze', p_biber: 'biber', p_eule: 'eule', p_drache: 'drache', holz: 'holzkiste', gold: 'goldtruhe', splitter: 'geschenk' };
+  const TSWAP = { common: 'ywYg', uncommon: 'ylYL', rare: 'ycYb', epic: 'ypYP', legendary: 'yoYO' };
+  function ICON(o, s) {
+    s = s || 3; if (!window.PX) return o.icon || '';
+    if (o.type === 'Titel') return PX.img('schild_titel', s, TSWAP[o.rarity]);
+    if (o.type === 'Rahmen') return `<span class="er-frame" style="--f:${o.frame};width:${16 * s}px;height:${16 * s}px"></span>`;
+    const n = PXMAP[o.id]; return n ? PX.img(n, s) : (o.icon || '');
+  }
+
   /* ---------- Items ---------- */
   // check(ctx) → { at: Datum|null, have, need }  (at = erhalten am)
   function streakAt(ctx, n) {
@@ -124,7 +135,7 @@
     const eq = inv.state.eq, f = LOOT.find(l => l.id === eq.frame), t = LOOT.find(l => l.id === eq.title), pet = LOOT.find(l => l.id === eq.pet);
     const name = (lastPeople.find(p => p.user_id === uid)?.name) || me()?.name || '';
     const ini = name.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-    return `<div class="lb-me"><span class="lb-av" style="background:${f ? f.frame : '#3a4a60'}"><b>${esc(ini)}</b></span><div><div class="lb-name">${esc(name)}${t ? ` <span style="color:${RAR[t.rarity].color}">&lt;${esc(t.name)}&gt;</span>` : ''}</div><small class="muted">${pet ? pet.icon + ' ' + esc(pet.name) + ' begleitet dich' : 'Noch kein Begleiter'}</small></div></div>`;
+    return `<div class="lb-me"><span class="lb-av" style="background:${f ? f.frame : '#3a4a60'}"><b>${esc(ini)}</b></span><div><div class="lb-name">${esc(name)}${t ? ` <span style="color:${RAR[t.rarity].color}">&lt;${esc(t.name)}&gt;</span>` : ''}</div><small class="muted">${pet ? ICON(pet, 2) + ' ' + esc(pet.name) + ' begleitet dich' : 'Noch kein Begleiter'}</small></div></div>`;
   }
   function renderLoot(el, ctx, uid) {
     const inv = inventory(ctx, uid), own = uid === me()?.user_id;
@@ -132,11 +143,11 @@
     el.querySelector('#erBody').innerHTML = `${avatar(uid, inv)}
       <div class="lb-row"><div><b>${inv.closed.length}</b> ungeöffnete ${inv.closed.length === 1 ? 'Kiste' : 'Kisten'} · <b>${inv.shards}</b> 💠 Splitter</div>
       ${own ? `<button type="button" class="btn small" id="lbCraft"${inv.shards >= CRAFT ? '' : ' disabled'}>🎁 Kiste bauen (${CRAFT} 💠)</button>` : ''}</div>
-      ${inv.closed.length ? `<div class="lb-boxes">${counts.map(([k, n]) => `<button type="button" class="lb-box lb-${k}" data-kind="${k}"${own ? '' : ' disabled'}><span>${BOX[k].icon}</span><b>${BOX[k].name}</b><small>${n}× · ${own ? 'Tippen zum Öffnen' : 'nur der Besitzer kann öffnen'}</small></button>`).join('')}</div>`
+      ${inv.closed.length ? `<div class="lb-boxes">${counts.map(([k, n]) => `<button type="button" class="lb-box lb-${k}" data-kind="${k}"${own ? '' : ' disabled'}><span>${ICON({ id: k }, 4)}</span><b>${BOX[k].name}</b><small>${n}× · ${own ? 'Tippen zum Öffnen' : 'nur der Besitzer kann öffnen'}</small></button>`).join('')}</div>`
         : '<p class="muted">Keine Kisten mehr. Neue gibt es für jeden abgegebenen Stundenzettel – und alle 4 Wochen in Folge eine Goldene Truhe.</p>'}
       <h3 style="margin:18px 0 8px">Sammlung ${inv.owned.size} / ${LOOT.length}</h3>
       ${['Titel', 'Begleiter', 'Rahmen'].map(type => `<div class="lb-type"><small>${type}</small><div class="er-grid">${LOOT.filter(l => l.type === type).map(l => { const has = inv.owned.has(l.id), on = Object.values(inv.state.eq).includes(l.id);
-        return `<button type="button" class="er-slot${has ? ' got' : ''}${on ? ' lb-on' : ''}" style="--rc:${RAR[l.rarity].color}" data-loot="${l.id}" title="${esc(has ? l.name : '???')}">${has ? l.icon : '<span class="er-q">?</span>'}</button>`; }).join('')}</div></div>`).join('')}
+        return `<button type="button" class="er-slot${has ? ' got' : ''}${on ? ' lb-on' : ''}" style="--rc:${RAR[l.rarity].color}" data-loot="${l.id}" title="${esc(has ? l.name : '???')}">${has ? ICON(l, 3) : '<span class="er-q">?</span>'}</button>`; }).join('')}</div></div>`).join('')}
       <div id="erTip"><p class="muted">Tippe auf ein gesammeltes Teil, um es anzulegen.</p></div>
       <p class="muted" style="font-size:12px;margin-top:12px">Test: Geöffnete Kisten und Ausrüstung werden nur auf diesem Gerät gespeichert. Doppelte Teile werden zu 💠 Splittern.</p>`;
     el.querySelectorAll('.lb-box').forEach(b => b.onclick = () => openBox(el, ctx, uid, b.dataset.kind));
@@ -153,11 +164,11 @@
     const it = roll(uid, box), dup = inv.owned.has(it.id), r = RAR[it.rarity];
     const s = st8(uid); s.opened.push(box.id); lsSet('mv-loot-' + uid, s);
     const ov = document.createElement('div'); ov.className = 'lb-open'; ov.style.setProperty('--rc', r.color);
-    ov.innerHTML = `<div class="lb-stage"><div class="lb-chest">${BOX[kind].icon}</div><div class="lb-why">${esc(box.why)}</div></div>`;
+    ov.innerHTML = `<div class="lb-stage"><div class="lb-chest">${ICON({ id: kind }, 7)}</div><div class="lb-why">${esc(box.why)}</div></div>`;
     document.body.append(ov);
     try { navigator.vibrate?.([20, 60, 20, 60, 20]); } catch (_) {}
     setTimeout(() => {
-      ov.querySelector('.lb-stage').innerHTML = `<div class="lb-burst"></div><div class="lb-item">${it.icon}</div><div class="lb-rar" style="color:${r.color}">${r.name} · ${it.type}</div><div class="lb-iname" style="color:${r.color}">[${esc(it.name)}]</div>
+      ov.querySelector('.lb-stage').innerHTML = `<div class="lb-burst"></div><div class="lb-item">${ICON(it, 7)}</div><div class="lb-rar" style="color:${r.color}">${r.name} · ${it.type}</div><div class="lb-iname" style="color:${r.color}">[${esc(it.name)}]</div>
         <div class="lb-dup">${dup ? 'Schon vorhanden → +' + SHARDS[it.rarity] + ' 💠 Splitter' : '✨ Neu in deiner Sammlung!'}</div><button type="button" class="btn primary" style="margin-top:16px">Weiter</button>`;
       try { navigator.vibrate?.(['epic', 'legendary'].includes(it.rarity) ? [80, 50, 160] : 50); } catch (_) {}
       ov.querySelector('button').onclick = () => { ov.remove(); renderLoot(el, ctx, uid); };
@@ -197,7 +208,26 @@
 @keyframes lbShake{0%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.04)}100%{transform:rotate(-6deg)}}
 @keyframes lbBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes lbPop{0%{transform:scale(.2) rotate(-20deg);opacity:0}100%{transform:scale(1);opacity:1}}
-@keyframes lbBurst{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.4);opacity:.35}}`;
+@keyframes lbBurst{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.4);opacity:.35}}
+#testbereich,#testbereich .card{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+#testbereich .card{background:#18203a;border:0;border-radius:0;box-shadow:inset 0 0 0 3px #0b0d18,inset 0 0 0 6px #3a4468;clip-path:polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px));padding:16px 14px}
+#testbereich .er-head h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.er-badge{border-radius:0!important;font-family:ui-monospace,monospace}
+.er-tabs button{border-radius:0!important;border:0!important;background:#18203a!important;color:#c3d6ee!important;box-shadow:inset 0 0 0 2px #3a4468;font:700 12px ui-monospace,monospace!important;text-transform:uppercase;padding:9px 11px!important}
+.er-tabs button.on{background:#b35de0!important;color:#fff!important;box-shadow:inset 0 0 0 2px #e0b8ff}
+.er-bar{border-radius:0!important;box-shadow:inset 0 0 0 2px #3a4468;padding:2px;box-sizing:content-box}.er-bar i{background:repeating-linear-gradient(90deg,#b35de0 0 6px,#f5832a 6px 8px)!important}
+.er-slot{border-radius:0!important;border:0!important;background:#10162a!important;box-shadow:inset 0 0 0 3px #2a3354!important;clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px))}
+.er-slot.got{box-shadow:inset 0 0 0 3px var(--rc),inset 0 0 0 6px #14141f!important;background:#18203a!important}
+.er-slot .px{width:70%;height:auto;image-rendering:pixelated}.er-slot.lb-on{outline:3px solid #ffe45c;outline-offset:-3px}
+.er-tip{border-radius:0!important;font-family:ui-monospace,monospace!important;box-shadow:inset 0 0 0 3px #6b7a99,0 10px 30px #000a!important;border:0!important}
+.er-loot .i .px{width:80px;height:auto}.lb-item .px,.lb-chest .px{width:112px;height:auto;image-rendering:pixelated}
+.lb-box{border-radius:0!important;clip-path:polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px));font-family:ui-monospace,monospace}
+.lb-box span .px{width:64px;height:auto}
+.lb-av{border-radius:0!important;clip-path:polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px))}.lb-av b{border-radius:0!important}
+.lb-name{font-family:ui-monospace,monospace!important}
+.er-loot .n,.er-loot .t,.lb-iname,.lb-rar{font-family:ui-monospace,'SF Mono',Menlo,monospace!important}
+.er-frame{display:inline-block;background:var(--f);box-shadow:inset 0 0 0 4px #14141f,inset 0 0 0 8px #0000,inset 0 0 0 10px #14141f;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);padding:10px;box-sizing:border-box;vertical-align:middle}
+.lb-open{background:#0b0f1e!important}.lb-burst{border-radius:0!important;clip-path:polygon(50% 0,60% 35%,100% 50%,60% 65%,50% 100%,40% 65%,0 50%,40% 35%)}`;
   document.head.append(st);
 
   /* ---------- Daten ---------- */
@@ -227,20 +257,20 @@
     const el = document.getElementById('testbereich'); if (!el) return;
     if (!admin()) { el.innerHTML = '<div class="card"><p class="muted">Nur für Admins.</p></div>'; return; }
     const uid = target || me()?.user_id; if (!uid) return;
-    el.innerHTML = '<div class="card"><p class="muted">Lade Inventar …</p></div>';
+    el.classList.add('pxui'); el.innerHTML = '<div class="card"><p class="muted">Lade …</p></div>';
     let people = [];
     try { people = await supabase('app_user_profiles?select=user_id,name&is_active=eq.true&order=name.asc'); } catch (_) {}
     lastPeople = people || [];
     const ctx = await load(uid); lastCtx = ctx;
     const items = evaluate(ctx), got = items.filter(i => i.got).length;
     const own = uid === me()?.user_id;
-    el.innerHTML = `<div class="card"><div class="er-head"><div><h1>🎮 Spielwiese <span class="er-badge">TESTBEREICH</span></h1>
-      <p>Erfolge, Lootboxen, Voltlinge &amp; Sammelkarten – nur du als Admin siehst das.</p></div></div>
+    el.innerHTML = `<div class="card"><div class="er-head"><div><h1>${window.PX ? PX.text('SPIELWIESE', { s: 3 }) : '🎮 Spielwiese'} <span class="er-badge">TESTBEREICH</span></h1>
+      <p>Erfolge, Lootboxen, Sammelkarten &amp; Spiele – nur du als Admin siehst das.</p></div></div>
       <div class="er-sel"><label for="erWho" class="muted">Ansehen als</label><select id="erWho">${(people.length ? people : [{ user_id: uid, name: me()?.name }]).map(p => `<option value="${p.user_id}"${p.user_id === uid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       ${own && tab === 'inv' ? '<button type="button" class="btn small" id="erReset">Beute-Animation erneut zeigen</button>' : ''}</div>
       <div class="er-tabs">${[['inv', '🏆 Erfolge'], ['loot', '📦 Lootboxen'], ...(window.mvFunTabs || []).map(t => [t.id, t.label])].map(([k, l]) => `<button type="button" data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div id="erBody"><div><b>${got} / ${items.length}</b> Items gesammelt</div><div class="er-bar"><i style="width:${Math.round(got / items.length * 100)}%"></i></div>
-      <div class="er-grid">${items.map((it, i) => `<button type="button" class="er-slot${it.got ? ' got' : ''}" style="--rc:${RAR[it.rarity].color}" data-i="${i}" aria-label="${esc(it.secret && !it.got ? 'Geheimes Item' : it.name)}">${it.secret && !it.got ? '<span class="er-q">?</span>' : it.icon}${!it.got && it.need > 1 ? `<small>${it.have}/${it.need}</small>` : ''}</button>`).join('')}</div>
+      <div class="er-grid">${items.map((it, i) => `<button type="button" class="er-slot${it.got ? ' got' : ''}" style="--rc:${RAR[it.rarity].color}" data-i="${i}" aria-label="${esc(it.secret && !it.got ? 'Geheimes Item' : it.name)}">${it.secret && !it.got ? '<span class="er-q">?</span>' : ICON(it, 3)}${!it.got && it.need > 1 ? `<small>${it.have}/${it.need}</small>` : ''}</button>`).join('')}</div>
       <div id="erTip">${tip(items.find(i => i.got) || items[0])}</div>
       <p class="muted" style="margin-top:14px;font-size:12px">Hinweis: Wird aus vorhandenen Daten berechnet, deshalb gibt es auch rückwirkend Items. Bei anderen Mitarbeitern zählen nur abgegebene Stundenzettel.</p></div></div>`;
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
@@ -260,7 +290,7 @@
     const order = ['legendary', 'epic', 'rare', 'uncommon', 'common'];
     fresh.sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity)).slice(0, 4).forEach((it, k) => setTimeout(() => {
       const d = document.createElement('div'); d.className = 'er-loot'; d.style.setProperty('--rc', RAR[it.rarity].color);
-      d.innerHTML = `<div class="i">${it.icon}</div><div class="t">Beute erhalten!</div><div class="n">[${esc(it.name)}]</div>`;
+      d.innerHTML = `<div class="i">${ICON(it, 5)}</div><div class="t">Beute erhalten!</div><div class="n">[${esc(it.name)}]</div>`;
       document.body.append(d); requestAnimationFrame(() => d.classList.add('on'));
       try { navigator.vibrate?.(it.rarity === 'legendary' ? [60, 40, 120] : 40); } catch (_) {}
       setTimeout(() => { d.classList.remove('on'); setTimeout(() => d.remove(), 400); }, 1900);
@@ -268,17 +298,17 @@
   }
 
   /* ---------- Menü & Navigation (nur Admin) ---------- */
-  const ICON = '<svg class="v38-ic" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9"/></svg>';
+  const NAVICON = '<svg class="v38-ic" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9"/></svg>';
   function inject() {
     const more = document.querySelector('[data-more-key="statistik"]') || document.querySelector('[data-more-key="stundenzettel"]');
     if (more && !document.getElementById('erMoreLink')) {
       const b = document.createElement('button'); b.type = 'button'; b.id = 'erMoreLink'; b.hidden = true; b.dataset.erLink = '1'; b.dataset.moreKey = 'testbereich';
-      b.innerHTML = ICON + '<span>Testbereich</span>'; b.onclick = () => { try { closeAppMore(); } catch (_) {} navigateApp('testbereich'); }; more.after(b);
+      b.innerHTML = NAVICON + '<span>Testbereich</span>'; b.onclick = () => { try { closeAppMore(); } catch (_) {} navigateApp('testbereich'); }; more.after(b);
     }
     const desk = document.querySelector('.desk31-link[data-desk="statistik"]') || document.querySelector('.desk31-link[data-desk="stundenzettel"]');
     if (desk && !document.getElementById('erDeskLink')) {
       const b = document.createElement('button'); b.type = 'button'; b.id = 'erDeskLink'; b.className = 'desk31-link'; b.hidden = true; b.dataset.erLink = '1'; b.dataset.desk = 'testbereich';
-      b.innerHTML = ICON.replace(/20/g, '18') + '<span>Testbereich</span>'; b.onclick = () => (typeof desk31Navigate === 'function' ? desk31Navigate('testbereich') : navigateApp('testbereich')); desk.after(b);
+      b.innerHTML = NAVICON.replace(/20/g, '18') + '<span>Testbereich</span>'; b.onclick = () => (typeof desk31Navigate === 'function' ? desk31Navigate('testbereich') : navigateApp('testbereich')); desk.after(b);
     }
     if (!document.getElementById('testbereich')) { const ref = document.getElementById('stundenzettel'); if (ref) { const s = document.createElement('section'); s.id = 'testbereich'; s.style.display = 'none'; ref.after(s); } }
     const show = admin();
