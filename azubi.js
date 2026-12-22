@@ -153,6 +153,9 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
     }
   }
   window.azIsAzubi = () => ROLE.azubi;
+  window.azCanReview = () => canReview();
+  window.azSignature = t => signature(t);
+  window.azClean = t => clean(t);
   /* V56c: Azubi hat immer nur die Tätigkeit „Ausbildung“ – neuer Stundenzettel kommt fertig ausgefüllt */
   window.azFillTimesheet = function (data) {
     if (!ROLE.azubi || !data || !Array.isArray(data.days)) return false;
