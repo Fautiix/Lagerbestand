@@ -410,55 +410,82 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
     const { row, week, data } = view;
     try {
       const L = await tsLoadPdfLib();
-      const doc = await L.PDFDocument.create();
+      /* V60: offizielle Vorlage „Ausbildungsnachweis“ – Texte in die Zeilen eintragen (wie beim Stundenzettel) */
+      const res = await fetch('./ausbildungsnachweis_vorlage.pdf');
+      if (!res.ok) throw new Error('Die Vorlage ausbildungsnachweis_vorlage.pdf fehlt.');
+      const doc = await L.PDFDocument.load(await res.arrayBuffer());
+      const page = doc.getPages()[0];
       const f = await doc.embedFont(L.StandardFonts.Helvetica), fb = await doc.embedFont(L.StandardFonts.HelveticaBold);
-      const W = 595, H = 842, M = 42; let page = doc.addPage([W, H]), y = H - M;
-      const black = L.rgb(0, 0, 0), grey = L.rgb(.45, .45, .45), line = L.rgb(.75, .75, .75);
-      const wrap = (text, font, size, width) => {
+      const PH = page.getHeight(), ink = L.rgb(.05, .12, .35);
+      /* Koordinaten an der Original-Vorlage vermessen (A4, Ursprung oben links → in PDF umgerechnet) */
+      const put = (t, x, top, size, font, maxW, align) => {
+        let str = clean(t).replace(/\n/g, ' ').trim(); if (!str) return;
+        let sz = size; const fo = font || f;
+        while (maxW && sz > 6 && fo.widthOfTextAtSize(str, sz) > maxW) sz -= 0.25;
+        if (maxW && fo.widthOfTextAtSize(str, sz) > maxW) { while (str.length > 1 && fo.widthOfTextAtSize(str + '…', sz) > maxW) str = str.slice(0, -1); str += '…'; }
+        const w = fo.widthOfTextAtSize(str, sz);
+        page.drawText(str, { x: align === 'center' ? x - w / 2 : x, y: PH - top, size: sz, font: fo, color: ink });
+      };
+      const wrap = (text, size, width) => {
         const out = [];
         clean(text).split('\n').forEach(par => {
           let cur = '';
-          par.split(/\s+/).forEach(w => { const t = cur ? cur + ' ' + w : w; if (font.widthOfTextAtSize(t, size) > width && cur) { out.push(cur); cur = w; } else cur = t; });
-          out.push(cur);
+          par.split(/\s+/).filter(Boolean).forEach(w => { const t = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(t, size) > width && cur) { out.push(cur); cur = w; } else cur = t; });
+          if (cur) out.push(cur);
         });
         return out;
       };
-      const need = h => { if (y - h < M + 20) { page = doc.addPage([W, H]); y = H - M; } };
-      const text = (t, x, size, font, color) => page.drawText(clean(t), { x, y, size, font: font || f, color: color || black });
+      const ddmm = (w, i) => { const d = new Date(w + 'T12:00:00'); d.setDate(d.getDate() + i); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
       const yr = data.year || trainingYear(view.person?.training_start || ROLE.start, week);
-      text('Ausbildungsnachweis (Berichtsheft)', M, 16, fb); y -= 22;
-      text(`Name: ${data.name || view.ownerName || ''}${data.pnr ? '   ·   Pers.-Nr. ' + data.pnr : ''}`, M, 10); y -= 14;
-      text(`Ausbildungswoche: KW ${kw(week)} · ${range(week)}${yr ? '   ·   ' + yr + '. Ausbildungsjahr' : ''}`, M, 10); y -= 20;
-      page.drawLine({ start: { x: M, y: y + 8 }, end: { x: W - M, y: y + 8 }, thickness: .8, color: line });
-      text('Tag', M, 9, fb, grey); text('Art', M + 95, 9, fb, grey); text('Was wurde gemacht / Themen', M + 175, 9, fb, grey); y -= 14;
-      data.days.forEach((d, i) => {
-        if (i >= 5 && !d.text.trim() && d.kind === 'frei') return;
-        const lines = wrap(d.text || '–', f, 9.5, W - M - 175 - M);
-        const h = Math.max(1, lines.length) * 12 + 8; need(h);
-        text(`${DAYS[i]} ${dayDate(week, i)}`, M, 9.5, fb); text(KINDS[d.kind] || '', M + 95, 9.5);
-        lines.forEach((l, k) => page.drawText(l, { x: M + 175, y: y - k * 12, size: 9.5, font: f }));
-        y -= h; page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: .5, color: line });
+      /* Kopf */
+      put(data.name || view.ownerName || '', 204, 181.4, 9.5, fb, 345);
+      put(yr ? yr + '.' : '', 204, 194.5, 9.5, f, 64);
+      put(data.abteilung || '', 386, 194.5, 9.5, f, 165);
+      put(ddmm(week, 0), 204, 207.6, 9.5, f, 64);
+      put(ddmm(week, 5), 304, 207.6, 9.5, f, 245);
+      /* Tage Montag–Samstag: je 5 Zeilen, Stunden rechts */
+      const TOP = [248.8, 322.0, 395.2, 468.4, 541.7, 614.9], ROW = 14.64, TX = 143.5, TW = 357;
+      const extra = [];
+      if (String(data.unterweisung || '').trim()) extra.push('Unterweisung/Schulung: ' + data.unterweisung.trim());
+      if (String(data.schule || '').trim()) extra.push('Berufsschule: ' + data.schule.trim());
+      const lineSets = data.days.slice(0, 6).map((d, i) => {
+        const label = d.kind && d.kind !== 'betrieb' && d.kind !== 'frei' ? KINDS[d.kind] : '';
+        let txt = String(d.text || '').trim();
+        if (label && d.kind !== 'schule') txt = label + (txt ? ': ' + txt : '');
+        else if (d.kind === 'schule') txt = 'Berufsschule' + (txt ? ': ' + txt : '');
+        return txt;
       });
-      y -= 14;
-      [['Unterweisungen, betrieblicher Unterricht, Schulungen', data.unterweisung], ['Themen des Berufsschulunterrichts', data.schule]].forEach(([lab, v]) => {
-        const lines = wrap(v || '–', f, 9.5, W - 2 * M); need(lines.length * 12 + 24);
-        text(lab, M, 10, fb); y -= 14; lines.forEach(l => { page.drawText(l, { x: M, y, size: 9.5, font: f }); y -= 12; }); y -= 10;
+      /* Unterweisung/Schule-Texte: in den Samstag, wenn der frei ist – sonst ans Ende der Woche */
+      if (extra.length) {
+        if (!lineSets[5]) lineSets[5] = extra.join('\n');
+        else lineSets[4] = (lineSets[4] ? lineSets[4] + '\n' : '') + extra.join('\n');
+      }
+      lineSets.forEach((txt, i) => {
+        if (txt) {
+          let size = 9, lines = wrap(txt, size, TW);
+          while (lines.length > 5 && size > 6.5) { size -= 0.5; lines = wrap(txt, size, TW); }
+          if (lines.length > 5) { lines = lines.slice(0, 5); lines[4] = lines[4].replace(/.{0,2}$/, '') + '…'; }
+          lines.forEach((l, k) => page.drawText(l, { x: TX, y: PH - (TOP[i] + k * ROW + 10.4), size, font: f, color: ink }));
+        }
+        const h = num(data.days[i]?.hours);
+        if (h) put(fmt(h), 530.8, TOP[i] + 36.6 + 3.2, 10, fb, 44, 'center');
       });
-      need(110); y -= 10;
-      const sig = async (url, x, label, sub) => {
-        if (url) { try { const img = await doc.embedPng(url); const s = Math.min(200 / img.width, 55 / img.height); page.drawImage(img, { x, y: y - 58, width: img.width * s, height: img.height * s }); } catch (_) {} }
-        page.drawLine({ start: { x, y: y - 62 }, end: { x: x + 220, y: y - 62 }, thickness: .8, color: black });
-        page.drawText(clean(label), { x, y: y - 74, size: 9, font: fb }); if (sub) page.drawText(clean(sub), { x, y: y - 86, size: 8.5, font: f, color: grey });
+      /* Unterschriften */
+      const sig = async (url, x, when) => {
+        if (when) put(new Date(when).toLocaleDateString('de-DE'), x + 2, 758.5, 8, f, 60);
+        if (url) { try { const img = await doc.embedPng(url); const s = Math.min(95 / img.width, 34 / img.height); page.drawImage(img, { x: x + 52, y: PH - 760, width: img.width * s, height: img.height * s }); } catch (_) {} }
       };
-      await sig(row?.azubi_signature, M, 'Unterschrift Auszubildende/r', row?.submitted_at ? 'am ' + new Date(row.submitted_at).toLocaleDateString('de-DE') : '');
-      await sig(row?.trainer_signature, W - M - 220, 'Unterschrift Ausbilder/in' + (row?.trainer_name ? ' – ' + row.trainer_name : ''), row?.signed_at ? 'am ' + new Date(row.signed_at).toLocaleDateString('de-DE') : '');
+      await sig(row?.azubi_signature, 73.7, row?.submitted_at);
+      await sig(row?.trainer_signature, 405.4, row?.signed_at);
+      if (row?.trainer_name) put(row.trainer_name, 480.5, 781, 7.5, f, 150, 'center');
       const bytes = await doc.save();
-      const name = `Berichtsheft_${clean(data.name || view.ownerName || 'Azubi').replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g, '_')}_KW${kw(week)}_${week.slice(0, 4)}.pdf`;
+      const name = `Ausbildungsnachweis_${clean(data.name || view.ownerName || 'Azubi').replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g, '_')}_KW${kw(week)}_${week.slice(0, 4)}.pdf`;
       const blob = new Blob([bytes], { type: 'application/pdf' }), file = new File([blob], name, { type: 'application/pdf' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== 'AbortError') throw e; } }
       else { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 120000); }
     } catch (e) { toast('PDF fehlgeschlagen: ' + e.message, 'err'); }
   }
+
 
   /* ---------- Admin: Rollen vergeben ---------- */
   window.azSetRole = async function (uid) {
