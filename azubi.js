@@ -443,7 +443,7 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
       /* Kopf */
       put(data.name || view.ownerName || '', 204, 181.4, 9.5, fb, 345);
       put(yr ? yr + '.' : '', 204, 194.5, 9.5, f, 64);
-      put(data.abteilung || '', 386, 194.5, 9.5, f, 165);
+      put(data.abteilung || 'E-Werkstatt', 386, 194.5, 9.5, f, 165);
       put(ddmm(week, 0), 204, 207.6, 9.5, f, 64);
       put(ddmm(week, 5), 304, 207.6, 9.5, f, 245);
       /* Tage Montag–Samstag: je 5 Zeilen, Stunden rechts */
