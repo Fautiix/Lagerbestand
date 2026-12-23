@@ -53,6 +53,13 @@
       items.forEach(place);
       if (cap) { const any = items.some(shown); if (cap.hidden === any) cap.hidden = !any; }
     });
+    /* Rest (Testbereich, Profil …) unter „Konto“ */
+    let rest = box.querySelector('[data-mv62="rest"]');
+    if (!rest) { rest = document.createElement('div'); rest.className = a.cap; rest.dataset.mv62 = 'rest'; rest.textContent = 'Konto & Sonstiges'; }
+    place(rest);
+    let n = rest.nextElementSibling, any = false;
+    while (n) { if (shown(n) && !n.classList.contains(a.cap)) { any = true; break; } n = n.nextElementSibling; }
+    if (rest.hidden === any) rest.hidden = !any;
   }
 
   function roles() {

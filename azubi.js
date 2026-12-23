@@ -99,7 +99,7 @@ html.mv-azubi .home-tile[onclick*="openMontagebericht"]{display:none!important}
   function syncLinks() {
     document.documentElement.classList.toggle('mv-azubi', ROLE.azubi);
     const show = ROLE.azubi || canReview();
-    document.querySelectorAll('[data-az-link]').forEach(b => { if (b.hidden === show) b.hidden = !show; const s = b.querySelector('span'), t = ROLE.azubi ? 'Berichtsheft' : 'Berichtshefte'; if (s && s.textContent !== t) s.textContent = t; });
+    document.querySelectorAll('[data-az-link]').forEach(b => { if (b.hidden === show) b.hidden = !show; const s = b.querySelector('span'), t = 'Ausbildung'; if (s && s.textContent !== t) s.textContent = t; });
     return show;
   }
   function applyRole() {
